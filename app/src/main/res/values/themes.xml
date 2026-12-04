@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NRFWWidget" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#D6AE66</item>
+        <item name="colorOnPrimary">#14110D</item>
+        <item name="colorSurface">#121216</item>
+        <item name="android:windowBackground">#09090C</item>
+        <item name="android:statusBarColor">#09090C</item>
+        <item name="android:navigationBarColor">#09090C</item>
+    </style>
+</resources>

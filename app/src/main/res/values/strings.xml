@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">恶意不息倒计时</string>
+    <string name="widget_name_4x2">恶意不息 · 4×2 黄金双联</string>
+    <string name="widget_name_4x3">恶意不息 · 4×3 祭坛长画</string>
+    <string name="widget_name_4x1">恶意不息 · 4×1 纤细铭条</string>
+    <string name="widget_name_2x2">恶意不息 · 2×2 圣徽方砖</string>
+</resources>

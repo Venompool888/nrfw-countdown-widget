@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#09090C">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="恶意不息 · 桌面小组件控制台"
+            android:textColor="#F4D898"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:layout_marginBottom="12dp"
+            android:text="支持 4×2 / 4×3 / 4×1 / 2×2 全尺寸，按分钟省电刷新，点击组件可回此处调节"
+            android:textColor="#9D9587"
+            android:textSize="12sp" />
+
+        <!-- Live Bitmap Preview -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#121216"
+            android:padding="12dp">
+
+            <ImageView
+                android:id="@+id/img_preview"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/app_name"
+                android:scaleType="fitCenter" />
+        </FrameLayout>
+
+        <!-- Preview Size Switcher -->
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/toggle_size"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sz_4x2"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="4×2"
+                android:textSize="12sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sz_4x3"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="4×3"
+                android:textSize="12sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sz_4x1"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="4×1"
+                android:textSize="12sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sz_2x2"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="2×2"
+                android:textSize="12sp" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <!-- Action Buttons -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_apply"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="保存并刷新小组件" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_pin"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="钉选此尺寸到桌面" />
+        </LinearLayout>
+
+        <!-- Art Direction -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:layout_marginBottom="6dp"
+            android:text="艺术构图"
+            android:textColor="#D6AE66"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/toggle_art"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_art_sculpted"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="千手浮雕"
+                android:textSize="11sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_art_crimson"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="油画长卷"
+                android:textSize="11sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_art_cathedral"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="无框悬浮"
+                android:textSize="11sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_art_manuscript"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="古卷圣谕"
+                android:textSize="11sp" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <!-- Header & Icon -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="艺术标题样式"
+            android:textColor="#D6AE66"
+            android:textSize="13sp" />
+
+        <Spinner
+            android:id="@+id/sp_header"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="4dp"
+            android:background="#15151A" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/sw_2x2_minimal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="2×2 方砖独立采用极简无徽标居中排布"
+            android:textColor="#EFE4CE" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="核心圣徽 / 千千之手图标"
+            android:textColor="#D6AE66"
+            android:textSize="13sp" />
+
+        <Spinner
+            android:id="@+id/sp_icon"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="4dp"
+            android:background="#15151A" />
+
+        <!-- Typography -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="数字与冒号字体"
+            android:textColor="#D6AE66"
+            android:textSize="13sp" />
+
+        <Spinner
+            android:id="@+id/sp_font"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="4dp"
+            android:background="#15151A" />
+
+        <Spinner
+            android:id="@+id/sp_colon"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
+            android:background="#15151A" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/sw_gold"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="启用游戏原版金箔金属肌理数字"
+            android:textColor="#EFE4CE" />
+
+        <!-- Event 1 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="倒计时事件 1（公测）"
+            android:textColor="#D6AE66"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/et_ev1_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="中文标题"
+            android:inputType="text"
+            android:textColor="#EFE4CE" />
+
+        <EditText
+            android:id="@+id/et_ev1_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="英文副标题"
+            android:inputType="text"
+            android:textColor="#EFE4CE" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_ev1_time"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="2026-12-17 00:00" />
+
+        <!-- Event 2 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="倒计时事件 2（正式版）"
+            android:textColor="#D6AE66"
+            android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/et_ev2_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="中文标题"
+            android:inputType="text"
+            android:textColor="#EFE4CE" />
+
+        <EditText
+            android:id="@+id/et_ev2_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="英文副标题"
+            android:inputType="text"
+            android:textColor="#EFE4CE" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_ev2_time"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:text="2027-06-01 00:00" />
+    </LinearLayout>
+</ScrollView>
