@@ -2,6 +2,7 @@ package com.nrfw.countdownwidget
 
 import android.content.Context
 import java.util.Calendar
+import java.util.TimeZone
 
 enum class ArtStyle(val id: String, val label: String) {
     SCULPTED("sculpted", "圣涡 · 千手浮雕"),
@@ -67,6 +68,7 @@ data class WidgetConfig(
 
 object WidgetPrefs {
     private const val PREF_NAME = "nrfw_widget_prefs"
+    private const val KEY_EV1_MIGRATED_UTC_17 = "ev1MigratedUtc20261217T17Z"
 
     val ICON_CHOICES = listOf(
         "app_icon_many_hands.png" to "千千之手（黄金涡旋）",
@@ -93,8 +95,42 @@ object WidgetPrefs {
         }.timeInMillis
     }
 
+    private fun defaultUtcDateTimeMs(
+        year: Int,
+        monthZeroBased: Int,
+        day: Int,
+        hourOfDay: Int,
+        minute: Int = 0
+    ): Long {
+        return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(year, monthZeroBased, day, hourOfDay, minute, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    private fun legacyEv1DefaultMs(): Long = defaultDateMs(2026, Calendar.DECEMBER, 17)
+
+    private fun defaultEv1Ms(): Long = defaultUtcDateTimeMs(2026, Calendar.DECEMBER, 17, 17, 0)
+
     fun load(context: Context): WidgetConfig {
         val sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val newEv1Default = defaultEv1Ms()
+        var ev1EpochMs = sp.getLong("ev1EpochMs", newEv1Default)
+        if (!sp.getBoolean(KEY_EV1_MIGRATED_UTC_17, false)) {
+            val legacyDefault = legacyEv1DefaultMs()
+            if (!sp.contains("ev1EpochMs") || ev1EpochMs == legacyDefault) {
+                ev1EpochMs = newEv1Default
+                sp.edit()
+                    .putLong("ev1EpochMs", newEv1Default)
+                    .putBoolean(KEY_EV1_MIGRATED_UTC_17, true)
+                    .apply()
+            } else {
+                sp.edit()
+                    .putBoolean(KEY_EV1_MIGRATED_UTC_17, true)
+                    .apply()
+            }
+        }
         return WidgetConfig(
             artStyle = ArtStyle.fromId(sp.getString("artStyle", ArtStyle.SCULPTED.id)),
             headerStyle = HeaderStyle.fromId(sp.getString("headerStyle", HeaderStyle.WIDE_1LINE.id)),
@@ -105,7 +141,7 @@ object WidgetPrefs {
             goldTexture = sp.getBoolean("goldTexture", true),
             ev1Label = sp.getString("ev1Label", "公测更新") ?: "公测更新",
             ev1Sub = sp.getString("ev1Sub", "OPEN BETA") ?: "OPEN BETA",
-            ev1EpochMs = sp.getLong("ev1EpochMs", defaultDateMs(2026, Calendar.DECEMBER, 17)),
+            ev1EpochMs = ev1EpochMs,
             ev2Label = sp.getString("ev2Label", "正式版 1.0") ?: "正式版 1.0",
             ev2Sub = sp.getString("ev2Sub", "FULL RELEASE") ?: "FULL RELEASE",
             ev2EpochMs = sp.getLong("ev2EpochMs", defaultDateMs(2027, Calendar.JUNE, 1))
@@ -127,6 +163,7 @@ object WidgetPrefs {
             .putString("ev2Label", cfg.ev2Label)
             .putString("ev2Sub", cfg.ev2Sub)
             .putLong("ev2EpochMs", cfg.ev2EpochMs)
+            .putBoolean(KEY_EV1_MIGRATED_UTC_17, true)
             .apply()
     }
 }

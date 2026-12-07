@@ -22,6 +22,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class MainActivity : AppCompatActivity() {
 
@@ -45,6 +46,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnEv2Time: Button
 
     private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+    private val utcFmt = SimpleDateFormat("MM-dd HH:mm 'UTC'", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+
+    private fun formatButtonTime(epochMs: Long): String {
+        val date = Date(epochMs)
+        return "${dateFmt.format(date)} · ${utcFmt.format(date)}"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -154,22 +163,22 @@ class MainActivity : AppCompatActivity() {
 
         etEv1Title.setText(cfg.ev1Label)
         etEv1Sub.setText(cfg.ev1Sub)
-        btnEv1Time.text = dateFmt.format(Date(cfg.ev1EpochMs))
+        btnEv1Time.text = formatButtonTime(cfg.ev1EpochMs)
         btnEv1Time.setOnClickListener {
             pickDateTime(cfg.ev1EpochMs) { chosen ->
                 cfg = cfg.copy(ev1EpochMs = chosen)
-                btnEv1Time.text = dateFmt.format(Date(chosen))
+                btnEv1Time.text = formatButtonTime(chosen)
                 refreshPreviewAndWidgets(saveFirst = true)
             }
         }
 
         etEv2Title.setText(cfg.ev2Label)
         etEv2Sub.setText(cfg.ev2Sub)
-        btnEv2Time.text = dateFmt.format(Date(cfg.ev2EpochMs))
+        btnEv2Time.text = formatButtonTime(cfg.ev2EpochMs)
         btnEv2Time.setOnClickListener {
             pickDateTime(cfg.ev2EpochMs) { chosen ->
                 cfg = cfg.copy(ev2EpochMs = chosen)
-                btnEv2Time.text = dateFmt.format(Date(chosen))
+                btnEv2Time.text = formatButtonTime(chosen)
                 refreshPreviewAndWidgets(saveFirst = true)
             }
         }

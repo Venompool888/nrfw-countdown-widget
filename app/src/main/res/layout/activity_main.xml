@@ -268,7 +268,7 @@
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="2026-12-17 00:00" />
+            android:text="2026-12-17 17:00 UTC" />
 
         <!-- Event 2 -->
         <TextView
