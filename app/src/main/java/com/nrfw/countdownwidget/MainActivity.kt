@@ -16,6 +16,9 @@ import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import java.text.SimpleDateFormat
@@ -58,6 +61,26 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        val scrollRoot = findViewById<View>(R.id.scroll_root)
+        ViewCompat.setOnApplyWindowInsetsListener(scrollRoot) { v, windowInsets ->
+            val safeInsets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(
+                safeInsets.left,
+                safeInsets.top,
+                safeInsets.right,
+                maxOf(safeInsets.bottom, imeInsets.bottom)
+            )
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(scrollRoot)
 
         cfg = WidgetPrefs.load(this)
         bindViews()
