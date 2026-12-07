@@ -4,305 +4,491 @@
     android:id="@+id/scroll_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#09090C"
-    android:clipToPadding="true">
+    android:background="#0B0A0D"
+    android:clipToPadding="true"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="28dp">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="恶意不息 · 桌面小组件控制台"
-            android:textColor="#F4D898"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:layout_marginBottom="12dp"
-            android:text="支持 4×2 / 4×3 / 4×1 / 2×2 全尺寸，按分钟省电刷新，点击组件可回此处调节"
-            android:textColor="#9D9587"
-            android:textSize="12sp" />
-
-        <!-- Live Bitmap Preview -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#121216"
-            android:padding="12dp">
-
-            <ImageView
-                android:id="@+id/img_preview"
-                android:layout_width="match_parent"
-                android:layout_height="220dp"
-                android:adjustViewBounds="true"
-                android:contentDescription="@string/app_name"
-                android:scaleType="fitCenter" />
-        </FrameLayout>
-
-        <!-- Preview Size Switcher -->
-        <com.google.android.material.button.MaterialButtonToggleGroup
-            android:id="@+id/toggle_size"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            app:selectionRequired="true"
-            app:singleSelection="true">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_sz_4x2"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="4×2"
-                android:textSize="12sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_sz_4x3"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="4×3"
-                android:textSize="12sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_sz_4x1"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="4×1"
-                android:textSize="12sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_sz_2x2"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="2×2"
-                android:textSize="12sp" />
-        </com.google.android.material.button.MaterialButtonToggleGroup>
-
-        <!-- Action Buttons -->
+        <!-- Compact Atmospheric Masthead -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginBottom="14dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_apply"
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/img_masthead_icon"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:contentDescription="@string/app_name"
+                android:padding="1dp"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.NRFW.Emblem"
+                app:strokeColor="#4D3E2B"
+                app:strokeWidth="1dp" />
+
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="10dp"
                 android:layout_weight="1"
-                android:text="保存并刷新小组件" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_masthead_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.04"
+                    android:text="恶意不息"
+                    android:textColor="#F4DFB0"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:text="桌面倒计时小组件"
+                    android:textColor="#A69B8D"
+                    android:textSize="13sp" />
+            </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_pin"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="钉选此尺寸到桌面" />
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="16dp"
+                android:text="钉选桌面"
+                android:textColor="#E9C98A"
+                android:textSize="13sp"
+                app:backgroundTint="#241D15"
+                app:cornerRadius="20dp"
+                app:strokeColor="#4A3B28"
+                app:strokeWidth="1dp" />
         </LinearLayout>
 
-        <!-- Art Direction -->
-        <TextView
+        <!-- Hero Live Preview Stage -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.NRFW.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:layout_marginBottom="6dp"
-            android:text="艺术构图"
-            android:textColor="#D6AE66"
-            android:textSize="13sp" />
+            app:cardBackgroundColor="#121015"
+            app:cardCornerRadius="24dp"
+            app:strokeColor="#33291D">
 
-        <com.google.android.material.button.MaterialButtonToggleGroup
-            android:id="@+id/toggle_art"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleSelection="true">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_art_sculpted"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="千手浮雕"
-                android:textSize="11sp" />
+                android:orientation="vertical"
+                android:padding="14dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_art_crimson"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
+                <ImageView
+                    android:id="@+id/img_preview"
+                    android:layout_width="match_parent"
+                    android:layout_height="236dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="@string/app_name"
+                    android:scaleType="fitCenter" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/toggle_size"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_sz_4x2"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="4×2" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_sz_4x3"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="4×3" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_sz_4x1"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="4×1" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_sz_2x2"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="2×2" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_apply"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="12dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="应用并刷新全部小组件"
+                    android:textColor="#16120C"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="#D9B26A"
+                    app:cornerRadius="14dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Card 1: Visual Style -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.NRFW.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="油画长卷"
-                android:textSize="11sp" />
+                android:orientation="vertical"
+                android:padding="16dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_art_cathedral"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:text="视觉风格"
+                    android:textColor="#E5C37E"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/toggle_art"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_art_sculpted"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="千手浮雕" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_art_crimson"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="油画长卷" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_art_cathedral"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="无框悬浮" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_art_manuscript"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="古卷圣谕" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/til_header"
+                    style="@style/Widget.NRFW.Dropdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:hint="艺术标题样式">
+
+                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                        android:id="@+id/actv_header"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="none"
+                        android:textColor="#F4EBDD"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/til_icon"
+                    style="@style/Widget.NRFW.Dropdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:hint="核心圣徽">
+
+                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                        android:id="@+id/actv_icon"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="none"
+                        android:textColor="#F4EBDD"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/sw_2x2_minimal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="2×2 隐藏标题，突出大号倒计时"
+                    android:textColor="#EFE4CE"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Card 2: Typography & Texture -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.NRFW.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="无框悬浮"
-                android:textSize="11sp" />
+                android:orientation="vertical"
+                android:padding="16dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_art_manuscript"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:text="字体与质感"
+                    android:textColor="#E5C37E"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/til_font"
+                    style="@style/Widget.NRFW.Dropdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="数字字体">
+
+                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                        android:id="@+id/actv_font"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="none"
+                        android:textColor="#F4EBDD"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/toggle_colon"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_colon_colon"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="冒号 :" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_colon_ruby"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="赤金 ·" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_colon_han"
+                        style="@style/Widget.NRFW.SegmentedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="时分" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/sw_gold"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="启用游戏原版金箔金属肌理"
+                    android:textColor="#EFE4CE"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Card 3: Countdown Targets -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.NRFW.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="古卷圣谕"
-                android:textSize="11sp" />
-        </com.google.android.material.button.MaterialButtonToggleGroup>
+                android:orientation="vertical"
+                android:padding="16dp">
 
-        <!-- Header & Icon -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="艺术标题样式"
-            android:textColor="#D6AE66"
-            android:textSize="13sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:text="倒计时目标"
+                    android:textColor="#E5C37E"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
 
-        <Spinner
-            android:id="@+id/sp_header"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="4dp"
-            android:background="#15151A" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="公测节点"
+                    android:textColor="#B0A493"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/sw_2x2_minimal"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="2×2 方砖独立采用极简无徽标居中排布"
-            android:textColor="#EFE4CE" />
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.NRFW.TextInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="中文标题">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="核心圣徽 / 千千之手图标"
-            android:textColor="#D6AE66"
-            android:textSize="13sp" />
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/et_ev1_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text"
+                        android:textColor="#F4EBDD"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
 
-        <Spinner
-            android:id="@+id/sp_icon"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="4dp"
-            android:background="#15151A" />
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.NRFW.TextInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:hint="英文副标题">
 
-        <!-- Typography -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="数字与冒号字体"
-            android:textColor="#D6AE66"
-            android:textSize="13sp" />
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/et_ev1_sub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text"
+                        android:textColor="#F4EBDD"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
 
-        <Spinner
-            android:id="@+id/sp_font"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="4dp"
-            android:background="#15151A" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_ev1_time"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="10dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="2026-12-17 17:00 UTC"
+                    android:textColor="#F2D496"
+                    android:textSize="13sp"
+                    app:backgroundTint="#221D16"
+                    app:cornerRadius="14dp"
+                    app:strokeColor="#3E3224"
+                    app:strokeWidth="1dp" />
 
-        <Spinner
-            android:id="@+id/sp_colon"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="6dp"
-            android:background="#15151A" />
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="16dp"
+                    android:background="#2A231B" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/sw_gold"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="启用游戏原版金箔金属肌理数字"
-            android:textColor="#EFE4CE" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="正式版节点"
+                    android:textColor="#B0A493"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
-        <!-- Event 1 -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="倒计时事件 1（公测）"
-            android:textColor="#D6AE66"
-            android:textSize="13sp" />
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.NRFW.TextInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="中文标题">
 
-        <EditText
-            android:id="@+id/et_ev1_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="中文标题"
-            android:inputType="text"
-            android:textColor="#EFE4CE" />
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/et_ev2_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text"
+                        android:textColor="#F4EBDD"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
 
-        <EditText
-            android:id="@+id/et_ev1_sub"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="英文副标题"
-            android:inputType="text"
-            android:textColor="#EFE4CE" />
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.NRFW.TextInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:hint="英文副标题">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_ev1_time"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="2026-12-17 17:00 UTC" />
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/et_ev2_sub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text"
+                        android:textColor="#F4EBDD"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- Event 2 -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="倒计时事件 2（正式版）"
-            android:textColor="#D6AE66"
-            android:textSize="13sp" />
-
-        <EditText
-            android:id="@+id/et_ev2_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="中文标题"
-            android:inputType="text"
-            android:textColor="#EFE4CE" />
-
-        <EditText
-            android:id="@+id/et_ev2_sub"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="英文副标题"
-            android:inputType="text"
-            android:textColor="#EFE4CE" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_ev2_time"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
-            android:text="2027-06-01 00:00" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_ev2_time"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="10dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="2027-06-01 00:00"
+                    android:textColor="#F2D496"
+                    android:textSize="13sp"
+                    app:backgroundTint="#221D16"
+                    app:cornerRadius="14dp"
+                    app:strokeColor="#3E3224"
+                    app:strokeWidth="1dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 </ScrollView>

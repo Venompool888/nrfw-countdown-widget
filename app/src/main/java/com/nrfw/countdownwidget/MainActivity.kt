@@ -4,16 +4,16 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.graphics.BitmapFactory
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
-import android.widget.Spinner
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -21,6 +21,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -32,14 +33,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cfg: WidgetConfig
     private var previewSize: WidgetSize = WidgetSize.SIZE_4X2
 
+    private lateinit var imgMastheadIcon: ImageView
+    private lateinit var tvMastheadTitle: TextView
     private lateinit var imgPreview: ImageView
     private lateinit var artGroup: MaterialButtonToggleGroup
     private lateinit var sizeGroup: MaterialButtonToggleGroup
-    private lateinit var spHeader: Spinner
+    private lateinit var actvHeader: MaterialAutoCompleteTextView
     private lateinit var sw2x2Minimal: MaterialSwitch
-    private lateinit var spIcon: Spinner
-    private lateinit var spFont: Spinner
-    private lateinit var spColon: Spinner
+    private lateinit var actvIcon: MaterialAutoCompleteTextView
+    private lateinit var actvFont: MaterialAutoCompleteTextView
+    private lateinit var colonGroup: MaterialButtonToggleGroup
     private lateinit var swGold: MaterialSwitch
     private lateinit var etEv1Title: EditText
     private lateinit var etEv1Sub: EditText
@@ -84,19 +87,22 @@ class MainActivity : AppCompatActivity() {
 
         cfg = WidgetPrefs.load(this)
         bindViews()
+        bindMasthead()
         populateControls()
         refreshPreviewAndWidgets(saveFirst = false)
     }
 
     private fun bindViews() {
+        imgMastheadIcon = findViewById(R.id.img_masthead_icon)
+        tvMastheadTitle = findViewById(R.id.tv_masthead_title)
         imgPreview = findViewById(R.id.img_preview)
         artGroup = findViewById(R.id.toggle_art)
         sizeGroup = findViewById(R.id.toggle_size)
-        spHeader = findViewById(R.id.sp_header)
+        actvHeader = findViewById(R.id.actv_header)
         sw2x2Minimal = findViewById(R.id.sw_2x2_minimal)
-        spIcon = findViewById(R.id.sp_icon)
-        spFont = findViewById(R.id.sp_font)
-        spColon = findViewById(R.id.sp_colon)
+        actvIcon = findViewById(R.id.actv_icon)
+        actvFont = findViewById(R.id.actv_font)
+        colonGroup = findViewById(R.id.toggle_colon)
         swGold = findViewById(R.id.sw_gold)
         etEv1Title = findViewById(R.id.et_ev1_title)
         etEv1Sub = findViewById(R.id.et_ev1_sub)
@@ -113,6 +119,17 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_pin).setOnClickListener {
             refreshPreviewAndWidgets(saveFirst = true)
             pinCurrentWidgetToLauncher()
+        }
+    }
+
+    private fun bindMasthead() {
+        runCatching {
+            assets.open("art/app_icon_many_hands.png").use { stream ->
+                imgMastheadIcon.setImageBitmap(BitmapFactory.decodeStream(stream))
+            }
+        }
+        runCatching {
+            tvMastheadTitle.typeface = Typeface.createFromAsset(assets, "fonts/NotoSerifSC-Bold.otf")
         }
     }
 
@@ -150,7 +167,11 @@ class MainActivity : AppCompatActivity() {
             refreshPreviewAndWidgets(saveFirst = false)
         }
 
-        setupSpinner(spHeader, HeaderStyle.entries.map { it.label }, HeaderStyle.entries.indexOf(cfg.headerStyle)) { pos ->
+        setupDropdown(
+            actvHeader,
+            HeaderStyle.entries.map { it.label },
+            HeaderStyle.entries.indexOf(cfg.headerStyle).coerceAtLeast(0)
+        ) { pos ->
             cfg = cfg.copy(headerStyle = HeaderStyle.entries[pos])
             refreshPreviewAndWidgets(saveFirst = true)
         }
@@ -162,19 +183,31 @@ class MainActivity : AppCompatActivity() {
         }
 
         val iconIdx = WidgetPrefs.ICON_CHOICES.indexOfFirst { it.first == cfg.iconFile }.coerceAtLeast(0)
-        setupSpinner(spIcon, WidgetPrefs.ICON_CHOICES.map { it.second }, iconIdx) { pos ->
+        setupDropdown(actvIcon, WidgetPrefs.ICON_CHOICES.map { it.second }, iconIdx) { pos ->
             cfg = cfg.copy(iconFile = WidgetPrefs.ICON_CHOICES[pos].first)
             refreshPreviewAndWidgets(saveFirst = true)
         }
 
         val fontIdx = WidgetPrefs.FONT_CHOICES.indexOfFirst { it.first == cfg.numFont }.coerceAtLeast(0)
-        setupSpinner(spFont, WidgetPrefs.FONT_CHOICES.map { it.second }, fontIdx) { pos ->
+        setupDropdown(actvFont, WidgetPrefs.FONT_CHOICES.map { it.second }, fontIdx) { pos ->
             cfg = cfg.copy(numFont = WidgetPrefs.FONT_CHOICES[pos].first)
             refreshPreviewAndWidgets(saveFirst = true)
         }
 
-        setupSpinner(spColon, ColonStyle.entries.map { it.label }, ColonStyle.entries.indexOf(cfg.colonStyle)) { pos ->
-            cfg = cfg.copy(colonStyle = ColonStyle.entries[pos])
+        val colonBtnId = when (cfg.colonStyle) {
+            ColonStyle.COLON -> R.id.btn_colon_colon
+            ColonStyle.RUBY -> R.id.btn_colon_ruby
+            ColonStyle.HAN -> R.id.btn_colon_han
+        }
+        colonGroup.check(colonBtnId)
+        colonGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val next = when (checkedId) {
+                R.id.btn_colon_ruby -> ColonStyle.RUBY
+                R.id.btn_colon_han -> ColonStyle.HAN
+                else -> ColonStyle.COLON
+            }
+            cfg = cfg.copy(colonStyle = next)
             refreshPreviewAndWidgets(saveFirst = true)
         }
 
@@ -226,22 +259,17 @@ class MainActivity : AppCompatActivity() {
         etEv2Sub.addTextChangedListener(watcher)
     }
 
-    private fun setupSpinner(spinner: Spinner, items: List<String>, initial: Int, onPick: (Int) -> Unit) {
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, items).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        spinner.adapter = adapter
-        spinner.setSelection(initial, false)
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            var initialized = false
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (!initialized) {
-                    initialized = true
-                    return
-                }
-                onPick(position)
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+    private fun setupDropdown(
+        dropdown: MaterialAutoCompleteTextView,
+        items: List<String>,
+        initial: Int,
+        onPick: (Int) -> Unit
+    ) {
+        dropdown.setSimpleItems(items.toTypedArray())
+        val safeIdx = initial.coerceIn(0, items.lastIndex)
+        dropdown.setText(items[safeIdx], false)
+        dropdown.setOnItemClickListener { _, _, position, _ ->
+            onPick(position)
         }
     }
 

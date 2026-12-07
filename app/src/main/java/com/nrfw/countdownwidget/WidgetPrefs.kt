@@ -16,16 +16,20 @@ enum class ArtStyle(val id: String, val label: String) {
 }
 
 enum class HeaderStyle(val id: String, val label: String) {
-    WIDE_1LINE("wide-1line", "横版拼接 · 宽幅主标"),
-    WIDE_2LINE("wide-2line", "横版拼接 · 双行宽标"),
-    WIDE_INLINE("wide-inline", "横版拼接 · 纯一行拉宽"),
-    BREACH_LOGO("breach-logo", "主菜单立体金剑徽标"),
+    EN_FORGED("en-forged", "锻金英文 · 自适应尺寸"),
+    CN_FORGED("cn-forged", "锻金中文「恶意不息」· 自适应"),
+    BILINGUAL_FORGED("bilingual-forged", "双语合璧「恶意不息 · NRFTW」"),
+    EN_COMPACT("en-compact", "双行锻金英文 · 紧凑徽标"),
+    BREACH_LOGO("breach-logo", "官方金剑原标"),
     TOGETHER_LOGO("together-logo", "Steam 双人版烟雾徽标"),
-    CN_GOLD("cn-gold", "中文雕版金字「恶意不息」"),
-    MINIMAL("minimal", "极简无徽标（仅雕塑与数字）");
+    MINIMAL("minimal", "极简无标题（最大倒计时）");
 
     companion object {
-        fun fromId(id: String?): HeaderStyle = entries.firstOrNull { it.id == id } ?: WIDE_1LINE
+        fun fromId(id: String?): HeaderStyle = when (id) {
+            "wide-1line", "wide-2line", "wide-inline" -> EN_FORGED
+            "cn-gold" -> CN_FORGED
+            else -> entries.firstOrNull { it.id == id } ?: EN_FORGED
+        }
     }
 }
 
@@ -133,7 +137,7 @@ object WidgetPrefs {
         }
         return WidgetConfig(
             artStyle = ArtStyle.fromId(sp.getString("artStyle", ArtStyle.SCULPTED.id)),
-            headerStyle = HeaderStyle.fromId(sp.getString("headerStyle", HeaderStyle.WIDE_1LINE.id)),
+            headerStyle = HeaderStyle.fromId(sp.getString("headerStyle", HeaderStyle.EN_FORGED.id)),
             compact2x2Minimal = sp.getBoolean("compact2x2Minimal", true),
             iconFile = sp.getString("iconFile", "app_icon_many_hands.png") ?: "app_icon_many_hands.png",
             numFont = sp.getString("numFont", "FrizQuadrataStd-Bold.otf") ?: "FrizQuadrataStd-Bold.otf",

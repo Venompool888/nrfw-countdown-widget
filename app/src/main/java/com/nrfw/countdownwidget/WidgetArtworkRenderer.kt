@@ -17,6 +17,8 @@ object WidgetArtworkRenderer {
 
     private val typefaceCache = ConcurrentHashMap<String, Typeface>()
     private val bitmapCache = ConcurrentHashMap<String, Bitmap>()
+    @Volatile
+    private var cachedLiftedFoil: Bitmap? = null
 
     private val SCREEN_BLEND_ICONS = setOf(
         "uiLoadingImage.png",
@@ -37,6 +39,28 @@ object WidgetArtworkRenderer {
         }
     }
 
+    private fun liftedFoilBitmap(context: Context): Bitmap? {
+        cachedLiftedFoil?.let { return it }
+        val src = artBitmap(context, "uiGoldFontMaterial.png") ?: return null
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        // Compress dark charcoal spots in the raw game texture into a subtle 82%..100% foil grain
+        val cm = ColorMatrix(
+            floatArrayOf(
+                0.18f, 0f, 0f, 0f, 208f,
+                0f, 0.18f, 0f, 0f, 206f,
+                0f, 0f, 0.18f, 0f, 202f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        val p = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = ColorMatrixColorFilter(cm)
+        }
+        c.drawBitmap(src, 0f, 0f, p)
+        cachedLiftedFoil = out
+        return out
+    }
+
     private fun makeGoldPaint(
         context: Context,
         tf: Typeface,
@@ -48,19 +72,20 @@ object WidgetArtworkRenderer {
         return Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = tf
             textSize = textSizePx
-            setShadowLayer(textSizePx * 0.14f, 0f, textSizePx * 0.06f, Color.argb(230, 0, 0, 0))
+            setShadowLayer(textSizePx * 0.14f, 0f, textSizePx * 0.06f, Color.argb(240, 0, 0, 0))
             if (goldFoil) {
                 val grad = LinearGradient(
                     0f, topY, 0f, bottomY,
                     intArrayOf(
-                        Color.parseColor("#FFF5DC"),
-                        Color.parseColor("#E5BE76"),
-                        Color.parseColor("#A37233")
+                        Color.parseColor("#FFF7DE"),
+                        Color.parseColor("#F2CD7E"),
+                        Color.parseColor("#D5A04A"),
+                        Color.parseColor("#AB722B")
                     ),
-                    floatArrayOf(0f, 0.50f, 1f),
+                    floatArrayOf(0f, 0.36f, 0.72f, 1f),
                     Shader.TileMode.CLAMP
                 )
-                val foil = artBitmap(context, "uiGoldFontMaterial.png")
+                val foil = liftedFoilBitmap(context)
                 shader = if (foil != null) {
                     val texShader = BitmapShader(foil, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
                     ComposeShader(grad, texShader, PorterDuff.Mode.MULTIPLY)
@@ -175,7 +200,7 @@ object WidgetArtworkRenderer {
                 artBitmap(context, cfg.iconFile)?.let { icon ->
                     val iconDim = when (size) {
                         WidgetSize.SIZE_4X1 -> h * 1.15f
-                        WidgetSize.SIZE_2X2 -> w * 0.62f
+                        WidgetSize.SIZE_2X2 -> w * 0.72f
                         WidgetSize.SIZE_4X3 -> w * 0.52f
                         WidgetSize.SIZE_4X2 -> w * 0.42f
                     }
@@ -185,12 +210,12 @@ object WidgetArtworkRenderer {
                         else -> w * 0.85f
                     }
                     val cy = when (size) {
-                        WidgetSize.SIZE_2X2 -> h * 0.76f
+                        WidgetSize.SIZE_2X2 -> h * 0.54f
                         else -> h * 0.63f
                     }
                     val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                         alpha = when (size) {
-                            WidgetSize.SIZE_2X2 -> 110
+                            WidgetSize.SIZE_2X2 -> 100
                             WidgetSize.SIZE_4X1 -> 125
                             else -> 235
                         }
@@ -202,16 +227,27 @@ object WidgetArtworkRenderer {
                     canvas.drawBitmap(icon, null, dst, p)
                 }
 
-                // Left-to-right readability veil
-                val veil = Paint().apply {
-                    shader = LinearGradient(
-                        0f, 0f, w, 0f,
-                        intArrayOf(Color.argb(232, 10, 9, 11), Color.argb(200, 10, 9, 11), Color.argb(24, 10, 9, 11)),
-                        floatArrayOf(0f, 0.56f, 1f),
-                        Shader.TileMode.CLAMP
-                    )
+                // Readability veil
+                if (size == WidgetSize.SIZE_2X2) {
+                    val radialVeil = Paint().apply {
+                        shader = RadialGradient(
+                            w * 0.42f, h * 0.50f, w * 0.68f,
+                            intArrayOf(Color.argb(205, 10, 9, 12), Color.argb(115, 10, 9, 12)),
+                            null, Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawRect(0f, 0f, w, h, radialVeil)
+                } else {
+                    val veil = Paint().apply {
+                        shader = LinearGradient(
+                            0f, 0f, w, 0f,
+                            intArrayOf(Color.argb(232, 10, 9, 11), Color.argb(200, 10, 9, 11), Color.argb(24, 10, 9, 11)),
+                            floatArrayOf(0f, 0.56f, 1f),
+                            Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawRect(0f, 0f, w, h, veil)
                 }
-                canvas.drawRect(0f, 0f, w, h, veil)
             }
 
             ArtStyle.CRIMSON -> {
@@ -308,7 +344,7 @@ object WidgetArtworkRenderer {
     private fun drawHeaderLogo(
         context: Context,
         canvas: Canvas,
-        cfg: WidgetConfig,
+        size: WidgetSize,
         style: HeaderStyle,
         left: Float,
         top: Float,
@@ -318,34 +354,67 @@ object WidgetArtworkRenderer {
     ): Float {
         if (style == HeaderStyle.MINIMAL) return 0f
 
-        if (style == HeaderStyle.CN_GOLD) {
-            val cnTf = typeface(context, "NotoSerifSC-Bold.otf")
-            val subTf = typeface(context, "MarcellusSC-Regular.otf")
-            val titleSize = min(64f, maxH * 0.56f)
-            val paint = makeGoldPaint(context, cnTf, titleSize, cfg.goldTexture, top, top + titleSize).apply {
-                letterSpacing = 0.16f
-                textAlign = if (centered) Paint.Align.CENTER else Paint.Align.LEFT
+        if (style == HeaderStyle.BILINGUAL_FORGED) {
+            if (size == WidgetSize.SIZE_4X1) {
+                val bmp = artBitmap(context, "logo_cn_seal.png") ?: return 0f
+                val scale = min(maxW / bmp.width, maxH / bmp.height)
+                val dw = bmp.width * scale
+                val dh = bmp.height * scale
+                val dx = if (centered) left + (maxW - dw) / 2f else left
+                val dy = top + (maxH - dh) / 2f
+                canvas.drawBitmap(bmp, null, RectF(dx, dy, dx + dw, dy + dh), Paint(Paint.FILTER_BITMAP_FLAG))
+                return maxH
             }
-            val x = if (centered) left + maxW / 2f else left
-            val yTitle = top + titleSize * 0.92f
-            canvas.drawText("恶意不息", x, yTitle, paint)
 
+            val bmp = artBitmap(context, "logo_cn_wide.png")
+            val subTf = typeface(context, "MarcellusSC-Regular.otf")
+            val subText = "NO REST FOR THE WICKED"
+            val subSize = when (size) {
+                WidgetSize.SIZE_2X2 -> 18f
+                WidgetSize.SIZE_4X3 -> 22f
+                else -> 20f
+            }
             val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = subTf
-                textSize = titleSize * 0.34f
-                color = Color.argb(185, 229, 198, 138)
-                letterSpacing = 0.22f
-                textAlign = paint.textAlign
+                textSize = subSize
+                color = Color.argb(205, 229, 198, 138)
+                letterSpacing = if (size == WidgetSize.SIZE_2X2) 0.16f else 0.20f
+                textAlign = if (centered) Paint.Align.CENTER else Paint.Align.LEFT
+                setShadowLayer(4f, 0f, 2f, Color.BLACK)
             }
-            val ySub = yTitle + titleSize * 0.44f
-            canvas.drawText("NO REST FOR THE WICKED", x, ySub, subPaint)
-            return (ySub - top) + 12f
+            val gap = if (size == WidgetSize.SIZE_2X2) 6f else 10f
+            val cnMaxH = maxH - subSize - gap
+            var cnBottom = top + cnMaxH
+            var cnCenterX = left + maxW / 2f
+            if (bmp != null && cnMaxH > 0f) {
+                val scale = min(maxW / bmp.width, cnMaxH / bmp.height)
+                val dw = bmp.width * scale
+                val dh = bmp.height * scale
+                val dx = if (centered) left + (maxW - dw) / 2f else left
+                val totalLockupH = dh + gap + subSize
+                val dy = top + (maxH - totalLockupH) / 2f
+                canvas.drawBitmap(bmp, null, RectF(dx, dy, dx + dw, dy + dh), Paint(Paint.FILTER_BITMAP_FLAG))
+                cnBottom = dy + dh
+                cnCenterX = dx + dw / 2f
+            }
+            val subX = if (centered) left + maxW / 2f else cnCenterX
+            if (!centered) {
+                subPaint.textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(subText, subX, cnBottom + gap + subSize * 0.85f, subPaint)
+            return maxH
         }
 
         val assetName = when (style) {
-            HeaderStyle.WIDE_1LINE -> "logo_nrftw_wide_1line.png"
-            HeaderStyle.WIDE_2LINE -> "logo_nrftw_wide_2line.png"
-            HeaderStyle.WIDE_INLINE -> "logo_nrftw_wide_inline.png"
+            HeaderStyle.EN_FORGED -> when (size) {
+                WidgetSize.SIZE_4X1, WidgetSize.SIZE_2X2 -> "logo_en_compact.png"
+                WidgetSize.SIZE_4X2, WidgetSize.SIZE_4X3 -> "logo_en_wide.png"
+            }
+            HeaderStyle.CN_FORGED -> when (size) {
+                WidgetSize.SIZE_4X1 -> "logo_cn_seal.png"
+                WidgetSize.SIZE_4X2, WidgetSize.SIZE_4X3, WidgetSize.SIZE_2X2 -> "logo_cn_wide.png"
+            }
+            HeaderStyle.EN_COMPACT -> "logo_en_compact.png"
             HeaderStyle.BREACH_LOGO -> "logo_breach_trimmed.png"
             HeaderStyle.TOGETHER_LOGO -> "steam_logo_together.png"
             else -> return 0f
@@ -574,14 +643,14 @@ object WidgetArtworkRenderer {
             cfg.artStyle == ArtStyle.CRIMSON -> w * 0.70f
             else -> w * 0.72f
         }
-        val headerH = if (headerStyle == HeaderStyle.MINIMAL) 0f else 132f
+        val headerH = if (headerStyle == HeaderStyle.MINIMAL) 0f else 128f
         val blockH = 228f
         val totalH = if (headerH > 0f) headerH + 26f + blockH else blockH
         val startY = max(32f, (h - totalH) / 2f)
 
         if (headerH > 0f) {
             val logoMaxW = if (centered) contentMaxW else w - padX * 2f
-            drawHeaderLogo(context, canvas, cfg, headerStyle, padX, startY, logoMaxW, headerH, centered)
+            drawHeaderLogo(context, canvas, WidgetSize.SIZE_4X2, headerStyle, padX, startY, logoMaxW, headerH, centered)
             drawDivider(context, canvas, padX, startY + headerH + 6f, if (centered) contentMaxW else w - padX * 2f)
         }
 
@@ -604,23 +673,23 @@ object WidgetArtworkRenderer {
         val centered = cfg.artStyle == ArtStyle.CATHEDRAL || cfg.artStyle == ArtStyle.MANUSCRIPT
         val padX = 56f
         val contentMaxW = if (centered) w - padX * 2f else w * 0.76f
-        val headerH = if (headerStyle == HeaderStyle.MINIMAL) 0f else 168f
-        val blockH = 246f
-        val totalH = (if (headerH > 0f) headerH + 38f else 0f) + blockH * 2f + 46f
-        val startY = max(44f, (h - totalH) / 2f)
+        val headerH = if (headerStyle == HeaderStyle.MINIMAL) 0f else 148f
+        val blockH = 256f
+        val totalH = (if (headerH > 0f) headerH + 34f else 0f) + blockH * 2f + 36f
+        val startY = max(36f, (h - totalH) / 2f)
 
         var y = startY
         if (headerH > 0f) {
-            drawHeaderLogo(context, canvas, cfg, headerStyle, padX, y, w - padX * 2f, headerH, centered)
-            drawDivider(context, canvas, padX, y + headerH + 10f, w - padX * 2f)
-            y += headerH + 46f
+            drawHeaderLogo(context, canvas, WidgetSize.SIZE_4X3, headerStyle, padX, y, w - padX * 2f, headerH, centered)
+            drawDivider(context, canvas, padX, y + headerH + 8f, w - padX * 2f)
+            y += headerH + 34f
         }
 
-        drawEventColumn(context, canvas, cfg, cfg.ev1Label, cfg.ev1Sub, cfg.ev1EpochMs, padX, y, contentMaxW, centered, 128f, 46f)
+        drawEventColumn(context, canvas, cfg, cfg.ev1Label, cfg.ev1Sub, cfg.ev1EpochMs, padX, y, contentMaxW, centered, 114f, 42f)
         y += blockH
-        drawAxisGem(canvas, padX + contentMaxW / 2f, y + 10f, y + 36f, horizontal = true, left = padX, right = padX + contentMaxW)
-        y += 46f
-        drawEventColumn(context, canvas, cfg, cfg.ev2Label, cfg.ev2Sub, cfg.ev2EpochMs, padX, y, contentMaxW, centered, 128f, 46f)
+        drawAxisGem(canvas, padX + contentMaxW / 2f, y + 6f, y + 30f, horizontal = true, left = padX, right = padX + contentMaxW)
+        y += 36f
+        drawEventColumn(context, canvas, cfg, cfg.ev2Label, cfg.ev2Sub, cfg.ev2EpochMs, padX, y, contentMaxW, centered, 114f, 42f)
     }
 
     private fun drawSlim4x1(
@@ -634,8 +703,9 @@ object WidgetArtworkRenderer {
         val padX = 36f
         var x = padX
         if (headerStyle != HeaderStyle.MINIMAL) {
-            val lw = 240f
-            drawHeaderLogo(context, canvas, cfg, headerStyle, x, (h - 90f) / 2f, lw, 90f, centered = false)
+            val lw = 248f
+            val lh = 148f
+            drawHeaderLogo(context, canvas, WidgetSize.SIZE_4X1, headerStyle, x, (h - lh) / 2f, lw, lh, centered = false)
             x += lw + 22f
         }
         val remW = w - x - padX
@@ -647,16 +717,29 @@ object WidgetArtworkRenderer {
             val parts = splitRemaining(epochMs)
             val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = cnTf; textSize = 31f; color = Color.parseColor("#F1E4CB")
+                setShadowLayer(4f, 0f, 2f, Color.BLACK)
             }
-            canvas.drawText(title, ex, 76f, titleP)
-            val dStr = if (parts.isLive) "已到来" else "${parts.days}天"
-            val dPaint = makeGoldPaint(context, numTf, 62f, cfg.goldTexture, 88f, 150f)
-            canvas.drawText(dStr, ex, 146f, dPaint)
-            drawHmRow(context, canvas, cfg, parts, ex, ex, 186f, 28f, false, numTf, cnTf)
+            canvas.drawText(title, ex, 66f, titleP)
+            if (parts.isLive) {
+                val liveP = makeGoldPaint(context, cnTf, 46f, cfg.goldTexture, 92f, 144f)
+                canvas.drawText("已到来", ex, 138f, liveP)
+            } else {
+                val dStr = parts.days.toString()
+                val dPaint = makeGoldPaint(context, numTf, 70f, cfg.goldTexture, 82f, 148f)
+                val unitP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = cnTf
+                    textSize = 30f
+                    color = Color.argb(215, 233, 206, 154)
+                }
+                val dw = dPaint.measureText(dStr)
+                canvas.drawText(dStr, ex, 144f, dPaint)
+                canvas.drawText("天", ex + dw + 6f, 144f, unitP)
+            }
+            drawHmRow(context, canvas, cfg, parts, ex, ex, 188f, 32f, false, numTf, cnTf)
         }
 
         drawSlimEvent(cfg.ev1Label, cfg.ev1EpochMs, x)
-        drawAxisGem(canvas, x + colW + 15f, 34f, h - 34f, horizontal = false)
+        drawAxisGem(canvas, x + colW + 15f, 32f, h - 32f, horizontal = false)
         drawSlimEvent(cfg.ev2Label, cfg.ev2EpochMs, x + colW + 30f)
     }
 
@@ -668,48 +751,129 @@ object WidgetArtworkRenderer {
         w: Float,
         h: Float
     ) {
-        val padX = 36f
-        val innerW = w - padX * 2f
         val cnTf = typeface(context, "NotoSerifSC-Bold.otf")
         val subTf = typeface(context, "MarcellusSC-Regular.otf")
         val numTf = typeface(context, cfg.numFont)
+        val p1 = splitRemaining(cfg.ev1EpochMs)
+        val p2 = splitRemaining(cfg.ev2EpochMs)
+        val ev1Digits = if (p1.isLive) 3 else p1.days.toString().length
 
-        val headerH = if (headerStyle == HeaderStyle.MINIMAL) 0f else 92f
-        val ev1H = 224f
-        val ev2H = 74f
-        val totalH = (if (headerH > 0f) headerH + 22f else 0f) + ev1H + 24f + ev2H
-        var y = max(24f, (h - totalH) / 2f)
+        if (headerStyle == HeaderStyle.MINIMAL) {
+            val padX = 36f
+            val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = cnTf; textSize = 46f; color = Color.parseColor("#F4EBDD")
+                setShadowLayer(6f, 0f, 2f, Color.BLACK)
+            }
+            val stampP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = subTf; textSize = 32f; color = Color.argb(195, 224, 186, 114)
+            }
+            val s1 = formatShortDate(cfg.ev1EpochMs)
+            val t1W = titleP.measureText(cfg.ev1Label)
+            val d1W = stampP.measureText(s1)
+            val headX = w / 2f - (t1W + 16f + d1W) / 2f
+            val yT1 = 84f
+            canvas.drawText(cfg.ev1Label, headX, yT1, titleP)
+            canvas.drawText(s1, headX + t1W + 16f, yT1, stampP)
 
-        if (headerH > 0f) {
-            drawHeaderLogo(context, canvas, cfg, headerStyle, padX, y, innerW, headerH, centered = true)
-            drawDivider(context, canvas, padX, y + headerH + 4f, innerW)
-            y += headerH + 28f
+            if (cfg.ev1Sub.isNotBlank()) {
+                val subP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = subTf
+                    textSize = 22f
+                    color = Color.argb(165, 224, 186, 114)
+                    letterSpacing = 0.14f
+                    textAlign = Paint.Align.CENTER
+                }
+                canvas.drawText(cfg.ev1Sub, w / 2f, 118f, subP)
+            }
+
+            val daysSize1 = when {
+                p1.isLive -> 96f
+                ev1Digits >= 3 -> 168f
+                else -> 210f
+            }
+            val yD1 = when {
+                p1.isLive -> 252f
+                ev1Digits >= 3 -> 284f
+                else -> 300f
+            }
+            val dStr1 = if (p1.isLive) "已到来" else p1.days.toString()
+            val dPaint1 = makeGoldPaint(
+                context, if (p1.isLive) cnTf else numTf,
+                daysSize1, cfg.goldTexture, yD1 - daysSize1, yD1
+            )
+            val uPaint1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = cnTf; textSize = 56f; color = Color.argb(225, 236, 211, 162)
+            }
+            val dw1 = dPaint1.measureText(dStr1)
+            val uw1 = if (p1.isLive) 0f else uPaint1.measureText("天") + 12f
+            val dx1 = w / 2f - (dw1 + uw1) / 2f
+            canvas.drawText(dStr1, dx1, yD1, dPaint1)
+            if (!p1.isLive) canvas.drawText("天", dx1 + dw1 + 12f, yD1, uPaint1)
+
+            val yHm1 = 382f
+            drawHmRow(context, canvas, cfg, p1, w / 2f, padX, yHm1, 62f, true, numTf, cnTf)
+
+            drawAxisGem(canvas, w / 2f, 424f, 448f, horizontal = true, left = padX + 16f, right = w - padX - 16f)
+
+            val t2P = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = cnTf; textSize = 38f; color = Color.parseColor("#F4EBDD")
+                setShadowLayer(4f, 0f, 2f, Color.BLACK)
+            }
+            val d2Str = if (p2.isLive) "已到来" else p2.days.toString()
+            val y2 = 516f
+            val d2P = makeGoldPaint(context, if (p2.isLive) cnTf else numTf, 58f, cfg.goldTexture, y2 - 56f, y2)
+            val u2P = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = cnTf; textSize = 32f; color = Color.argb(215, 233, 206, 154)
+            }
+            val w2Total = t2P.measureText(cfg.ev2Label) + 18f +
+                d2P.measureText(d2Str) + (if (p2.isLive) 0f else 8f + u2P.measureText("天"))
+            var x2 = w / 2f - w2Total / 2f
+            canvas.drawText(cfg.ev2Label, x2, y2, t2P); x2 += t2P.measureText(cfg.ev2Label) + 18f
+            canvas.drawText(d2Str, x2, y2, d2P); x2 += d2P.measureText(d2Str) + 8f
+            if (!p2.isLive) canvas.drawText("天", x2, y2, u2P)
+            return
         }
 
-        // Centered Hero Event 1 (without English sub for crisp square rhythm)
-        val p1 = splitRemaining(cfg.ev1EpochMs)
+        // With Header (2x2)
+        val padX = 34f
+        val innerW = w - padX * 2f
+        val headerH = 104f
+        val headerTop = 26f
+        drawHeaderLogo(context, canvas, WidgetSize.SIZE_2X2, headerStyle, padX, headerTop, innerW, headerH, centered = true)
+        drawDivider(context, canvas, padX, headerTop + headerH + 4f, innerW)
+
         val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = cnTf; textSize = 36f; color = Color.parseColor("#F1E4CB")
+            typeface = cnTf; textSize = 40f; color = Color.parseColor("#F4EBDD")
+            setShadowLayer(5f, 0f, 2f, Color.BLACK)
         }
         val stampP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = subTf; textSize = 26f; color = Color.argb(185, 214, 174, 102)
+            typeface = subTf; textSize = 28f; color = Color.argb(195, 224, 186, 114)
         }
         val s1 = formatShortDate(cfg.ev1EpochMs)
         val t1W = titleP.measureText(cfg.ev1Label)
         val d1W = stampP.measureText(s1)
         val headX = w / 2f - (t1W + 14f + d1W) / 2f
-        val yT1 = y + 36f
+        val yT1 = 194f
         canvas.drawText(cfg.ev1Label, headX, yT1, titleP)
         canvas.drawText(s1, headX + t1W + 14f, yT1, stampP)
 
+        val daysSize1 = when {
+            p1.isLive -> 86f
+            ev1Digits >= 3 -> 136f
+            else -> 168f
+        }
+        val yD1 = when {
+            p1.isLive -> 312f
+            ev1Digits >= 3 -> 328f
+            else -> 342f
+        }
         val dStr1 = if (p1.isLive) "已到来" else p1.days.toString()
-        val yD1 = yT1 + 116f
         val dPaint1 = makeGoldPaint(
             context, if (p1.isLive) cnTf else numTf,
-            if (p1.isLive) 72f else 112f, cfg.goldTexture, yD1 - 110f, yD1
+            daysSize1, cfg.goldTexture, yD1 - daysSize1, yD1
         )
         val uPaint1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = cnTf; textSize = 36f; color = Color.argb(215, 233, 206, 154)
+            typeface = cnTf; textSize = 46f; color = Color.argb(225, 236, 211, 162)
         }
         val dw1 = dPaint1.measureText(dStr1)
         val uw1 = if (p1.isLive) 0f else uPaint1.measureText("天") + 10f
@@ -717,36 +881,26 @@ object WidgetArtworkRenderer {
         canvas.drawText(dStr1, dx1, yD1, dPaint1)
         if (!p1.isLive) canvas.drawText("天", dx1 + dw1 + 10f, yD1, uPaint1)
 
-        val yHm1 = yD1 + 48f
-        drawHmRow(context, canvas, cfg, p1, w / 2f, padX, yHm1, 36f, true, numTf, cnTf)
+        val yHm1 = 412f
+        drawHmRow(context, canvas, cfg, p1, w / 2f, padX, yHm1, 52f, true, numTf, cnTf)
 
-        // Hairline separator + compact secondary Event 2 line
-        val sepY = yHm1 + 26f
-        val sepLine = Paint().apply {
-            strokeWidth = 2f; color = Color.argb(65, 214, 174, 102)
-        }
-        canvas.drawLine(padX + 20f, sepY, w - padX - 20f, sepY, sepLine)
+        drawAxisGem(canvas, w / 2f, 456f, 480f, horizontal = true, left = padX + 16f, right = w - padX - 16f)
 
-        val p2 = splitRemaining(cfg.ev2EpochMs)
         val t2P = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = cnTf; textSize = 32f; color = Color.parseColor("#F1E4CB")
-        }
-        val s2P = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = subTf; textSize = 23f; color = Color.argb(175, 214, 174, 102)
+            typeface = cnTf; textSize = 34f; color = Color.parseColor("#F4EBDD")
+            setShadowLayer(4f, 0f, 2f, Color.BLACK)
         }
         val d2Str = if (p2.isLive) "已到来" else p2.days.toString()
-        val y2 = sepY + 52f
-        val d2P = makeGoldPaint(context, if (p2.isLive) cnTf else numTf, 46f, cfg.goldTexture, y2 - 44f, y2)
+        val y2 = 542f
+        val d2P = makeGoldPaint(context, if (p2.isLive) cnTf else numTf, 52f, cfg.goldTexture, y2 - 50f, y2)
         val u2P = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = cnTf; textSize = 28f; color = Color.argb(205, 233, 206, 154)
+            typeface = cnTf; textSize = 30f; color = Color.argb(215, 233, 206, 154)
         }
-        val s2Str = formatShortDate(cfg.ev2EpochMs)
-        val w2Total = t2P.measureText(cfg.ev2Label) + 12f + s2P.measureText(s2Str) + 18f +
-            d2P.measureText(d2Str) + (if (p2.isLive) 0f else 6f + u2P.measureText("天"))
+        val w2Total = t2P.measureText(cfg.ev2Label) + 16f +
+            d2P.measureText(d2Str) + (if (p2.isLive) 0f else 8f + u2P.measureText("天"))
         var x2 = w / 2f - w2Total / 2f
-        canvas.drawText(cfg.ev2Label, x2, y2, t2P); x2 += t2P.measureText(cfg.ev2Label) + 12f
-        canvas.drawText(s2Str, x2, y2, s2P); x2 += s2P.measureText(s2Str) + 18f
-        canvas.drawText(d2Str, x2, y2, d2P); x2 += d2P.measureText(d2Str) + 6f
+        canvas.drawText(cfg.ev2Label, x2, y2, t2P); x2 += t2P.measureText(cfg.ev2Label) + 16f
+        canvas.drawText(d2Str, x2, y2, d2P); x2 += d2P.measureText(d2Str) + 8f
         if (!p2.isLive) canvas.drawText("天", x2, y2, u2P)
     }
 }

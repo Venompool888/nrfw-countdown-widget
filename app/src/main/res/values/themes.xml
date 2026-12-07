@@ -1,11 +1,86 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.NRFWWidget" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">#D6AE66</item>
-        <item name="colorOnPrimary">#14110D</item>
-        <item name="colorSurface">#121216</item>
-        <item name="android:windowBackground">#09090C</item>
-        <item name="android:statusBarColor">#09090C</item>
-        <item name="android:navigationBarColor">#09090C</item>
+        <item name="colorPrimary">#D9B26A</item>
+        <item name="colorOnPrimary">#16120C</item>
+        <item name="colorPrimaryContainer">#3A2C19</item>
+        <item name="colorOnPrimaryContainer">#F7DFAC</item>
+
+        <item name="colorSecondary">#C49B55</item>
+        <item name="colorOnSecondary">#19140E</item>
+        <item name="colorSecondaryContainer">#332717</item>
+        <item name="colorOnSecondaryContainer">#F7DFAC</item>
+
+        <item name="colorTertiary">#B83B2E</item>
+        <item name="colorOnTertiary">#FFF3EE</item>
+        <item name="colorTertiaryContainer">#4A1813</item>
+        <item name="colorOnTertiaryContainer">#FFDAD4</item>
+
+        <item name="colorSurface">#0B0A0D</item>
+        <item name="colorOnSurface">#F4EBDD</item>
+        <item name="colorSurfaceVariant">#1C191F</item>
+        <item name="colorOnSurfaceVariant">#B0A493</item>
+        <item name="colorSurfaceContainerLowest">#09080B</item>
+        <item name="colorSurfaceContainerLow">#121015</item>
+        <item name="colorSurfaceContainer">#161419</item>
+        <item name="colorSurfaceContainerHigh">#1D1A20</item>
+        <item name="colorSurfaceContainerHighest">#262229</item>
+
+        <item name="colorOutline">#524433</item>
+        <item name="colorOutlineVariant">#2C241B</item>
+
+        <item name="android:windowBackground">#0B0A0D</item>
+        <item name="android:statusBarColor">#0B0A0D</item>
+        <item name="android:navigationBarColor">#0B0A0D</item>
+    </style>
+
+    <style name="ShapeAppearance.NRFW.Emblem" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="Widget.NRFW.Card" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardBackgroundColor">#141216</item>
+        <item name="strokeColor">#2D251B</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cardCornerRadius">20dp</item>
+        <item name="cardElevation">0dp</item>
+    </style>
+
+    <style name="Widget.NRFW.SegmentedButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minHeight">42dp</item>
+        <item name="android:paddingLeft">4dp</item>
+        <item name="android:paddingRight">4dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textSize">13sp</item>
+        <item name="strokeColor">#3D3326</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="Widget.NRFW.Dropdown" parent="Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="boxBackgroundColor">#1A171D</item>
+        <item name="boxStrokeColor">#4A3D2C</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxCornerRadiusTopStart">14dp</item>
+        <item name="boxCornerRadiusTopEnd">14dp</item>
+        <item name="boxCornerRadiusBottomStart">14dp</item>
+        <item name="boxCornerRadiusBottomEnd">14dp</item>
+        <item name="hintTextColor">#D9B26A</item>
+        <item name="android:textColorHint">#9E9282</item>
+        <item name="endIconTint">#D9B26A</item>
+    </style>
+
+    <style name="Widget.NRFW.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxBackgroundColor">#1A171D</item>
+        <item name="boxStrokeColor">#3D3224</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxCornerRadiusTopStart">14dp</item>
+        <item name="boxCornerRadiusTopEnd">14dp</item>
+        <item name="boxCornerRadiusBottomStart">14dp</item>
+        <item name="boxCornerRadiusBottomEnd">14dp</item>
+        <item name="hintTextColor">#D9B26A</item>
+        <item name="android:textColorHint">#9E9282</item>
     </style>
 </resources>
