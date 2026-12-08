@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="226" height="54" viewBox="0 0 226 54" role="img" aria-label="Schedule JSON">
+  <defs>
+    <linearGradient id="darkBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1D1921"/>
+      <stop offset="100%" stop-color="#110E14"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="223" height="51" rx="13" fill="url(#darkBg)" stroke="#624C2D" stroke-width="1.3"/>
+  <g transform="translate(22, 16)" fill="none" stroke="#DFB86E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="11" cy="11" r="8"/>
+    <polyline points="11 6.5 11 11 14 12.5"/>
+  </g>
+  <text x="54" y="25" fill="#EFE4CE" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="0.5">SCHEDULE.JSON</text>
+  <text x="54" y="40" fill="#A99B84" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600">实时订阅规则 · Rev 2</text>
+</svg>

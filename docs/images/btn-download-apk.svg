@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="276" height="54" viewBox="0 0 276 54" role="img" aria-label="Download APK v1.2.0">
+  <defs>
+    <linearGradient id="goldBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F7E2AA"/>
+      <stop offset="52%" stop-color="#DFB86E"/>
+      <stop offset="100%" stop-color="#B98738"/>
+    </linearGradient>
+    <linearGradient id="goldShine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="273" height="51" rx="13" fill="url(#goldBg)" stroke="#FCE9BA" stroke-width="1.2"/>
+  <rect x="2.5" y="2.5" width="271" height="24" rx="12" fill="url(#goldShine)"/>
+  <g transform="translate(26, 15)" fill="none" stroke="#18120B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3v12"/>
+    <path d="M7 10l5 5 5-5"/>
+    <path d="M4 18h16"/>
+  </g>
+  <text x="60" y="25" fill="#18120B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.6">DOWNLOAD APK</text>
+  <text x="60" y="40" fill="#3D2B12" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="0.3">v1.2.0  ·  官方签名直装包</text>
+</svg>
