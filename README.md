@@ -24,13 +24,16 @@ An Android home-screen countdown widget & companion workshop app themed after *N
   - Minute-aligned `AlarmManager` ticks paired with a 15-minute `WorkManager` safety fallback and boot/time-change receivers.
 - **GitHub Default Schedule Auto-Sync · 云端默认规则自动同步**
   - When custom dates or titles are not overridden, the app checks [`schedule.json`](schedule.json) every 6 hours (plus on launch, throttled, with GitHub Raw + jsDelivr mirror fallback) and exposes a one-tap **Reset / 恢复默认** action.
+  - **2-Phase Open Beta Countdown / 公测两阶段自动衔接**：Once Open Beta opens (`2026-12-17 17:00 UTC`), the countdown automatically transitions to Open Beta Close (`2027-01-04 00:00 UTC` tentative, synced in real time via `schedule.json`).
+- **In-App Update Detection & Signed Upgrade · 应用自动检查更新与内建升级**
+  - Automatically checks GitHub Releases every 12 hours (plus manual **Check Update / 检查应用更新**), surfaces an in-app banner & release notes dialog, and supports SHA-256 verified in-place APK upgrades via `FileProvider`.
 
 ---
 
 ## Default Schedule & Auto-Sync · 默认时间节点与规则同步
 
 Built-in default milestones (also published in [`schedule.json`](schedule.json)):
-- **Open Beta / 公测更新**: `2026-12-17 17:00 UTC`
+- **Open Beta / 公测更新**: `2026-12-17 17:00 UTC` → automatically transitions after launch to **Beta Ends / 公测结束** *(tentative / 暂定)*: `2027-01-04 00:00 UTC`
 - **Version 1.0 / 正式版 1.0** *(tentative / 暂定)*: `2027-03-11 00:00 UTC`
 
 Once any date or text field is manually edited, auto-sync preserves your custom values for that item until you tap **Reset / 恢复默认**.

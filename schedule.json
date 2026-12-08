@@ -1,14 +1,18 @@
 {
   "schemaVersion": 1,
-  "revision": 1,
-  "updatedAt": "2026-12-09T00:00:00Z",
+  "revision": 2,
+  "updatedAt": "2026-12-09T02:00:00Z",
   "note": "Default milestone schedule for No Rest for the Wicked (恶意不息). Automatically synced by the app when custom dates are not set.",
   "events": {
     "ev1": {
       "labelZh": "公测更新",
       "labelEn": "Open Beta",
       "sub": "OPEN BETA",
-      "targetUtc": "2026-12-17T17:00:00Z"
+      "targetUtc": "2026-12-17T17:00:00Z",
+      "endLabelZh": "公测结束",
+      "endLabelEn": "Beta Ends",
+      "endSub": "BETA CLOSES",
+      "endTargetUtc": "2027-01-04T00:00:00Z"
     },
     "ev2": {
       "labelZh": "正式版 1.0",

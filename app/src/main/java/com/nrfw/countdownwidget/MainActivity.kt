@@ -9,6 +9,7 @@ import android.app.TimePickerDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -19,8 +20,10 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.TypedValue
@@ -35,6 +38,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -43,11 +47,13 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.imageview.ShapeableImageView
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.shape.ShapeAppearanceModel
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.textfield.TextInputLayout
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -63,9 +69,16 @@ class MainActivity : AppCompatActivity() {
     private var isMorphingLanguage = false
     private var suppressTextWatcher = false
     private var isSyncingSchedule = false
+    private var isCheckingAppUpdate = false
+    private var isDownloadingUpdate = false
+    private var availableRelease: AppReleaseInfo? = null
+    private var pendingInstallApk: File? = null
+    private var downloadDialog: AlertDialog? = null
+    private var downloadProgressText: TextView? = null
     private var langAnimator: ValueAnimator? = null
     private var previewAnimator: ValueAnimator? = null
     private val syncExecutor = Executors.newSingleThreadExecutor()
+    private val updateExecutor = Executors.newSingleThreadExecutor()
 
     private val easeOutCubic = PathInterpolator(0.22f, 1f, 0.36f, 1f)
     private val blurOutInterpolator = PathInterpolator(0.4f, 0f, 0.2f, 1f)
@@ -84,6 +97,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvMastheadSub: TextView
     private lateinit var btnLang: TextView
     private lateinit var btnPin: TextView
+    private lateinit var cardUpdateBanner: View
+    private lateinit var tvUpdateTitle: TextView
+    private lateinit var tvUpdateSub: TextView
+    private lateinit var btnUpdateNow: TextView
+    private lateinit var btnUpdateDismiss: TextView
     private lateinit var imgStageDividerTop: ImageView
     private lateinit var imgStageDividerBot: ImageView
     private lateinit var imgTargetsDivider: ImageView
@@ -128,6 +146,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnEv1Time: View
     private lateinit var tvEv1Time: TextView
     private lateinit var tvEv1Remaining: TextView
+    private lateinit var tvMilestoneBetaEnd: TextView
+    private lateinit var tvEv1EndRemaining: TextView
+    private lateinit var btnEv1EndTime: View
+    private lateinit var tvEv1EndTime: TextView
     private lateinit var tvMilestoneRelease: TextView
     private lateinit var tilEv2Title: TextInputLayout
     private lateinit var etEv2Title: EditText
@@ -139,6 +161,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvScheduleSyncStatus: TextView
     private lateinit var btnScheduleReset: TextView
     private lateinit var btnScheduleSync: TextView
+    private lateinit var tvAppVersion: TextView
+    private lateinit var btnCheckAppUpdate: TextView
     private lateinit var btnApply: Button
 
     private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -151,13 +175,13 @@ class MainActivity : AppCompatActivity() {
         return "${dateFmt.format(date)} · ${utcFmt.format(date)}"
     }
 
-    private fun formatRemainingSummary(epochMs: Long): String {
+    private fun formatRemainingSummary(epochMs: Long, lang: AppLang = cfg.appLang): String {
         val diff = epochMs - System.currentTimeMillis()
-        if (diff <= 0L) return if (cfg.appLang == AppLang.ZH) "已到来" else "Live"
+        if (diff <= 0L) return if (lang == AppLang.ZH) "已到来" else "Live"
         val totalMin = diff / 60_000L
         val days = totalMin / (24 * 60)
         val hours = (totalMin % (24 * 60)) / 60
-        return if (cfg.appLang == AppLang.ZH) {
+        return if (lang == AppLang.ZH) {
             if (days > 0) "剩余 ${days} 天 ${hours} 小时" else "剩余 ${hours} 小时"
         } else {
             if (days > 0) "${days}d ${hours}h left" else "${hours}h left"
@@ -258,6 +282,7 @@ class MainActivity : AppCompatActivity() {
         WidgetUpdateScheduler.ensureScheduleSyncScheduled(this)
         val hasAutoFollowTarget = !(
             cfg.ev1TimeCustomized &&
+                cfg.ev1EndTimeCustomized &&
                 cfg.ev2TimeCustomized &&
                 cfg.ev1TextCustomized &&
                 cfg.ev2TextCustomized
@@ -268,12 +293,39 @@ class MainActivity : AppCompatActivity() {
                 triggerRemoteScheduleSync(force = false, showToast = false)
             }
         }
+
+        val cached = AppUpdateChecker.loadCachedRelease(this)
+        if (cached != null &&
+            AppUpdateChecker.isNewerVersion(cached.versionName, AppUpdateChecker.currentVersionName(this)) &&
+            !AppUpdateChecker.isUpdateDismissed(this, cached.tagName)
+        ) {
+            availableRelease = cached
+        }
+        updateAppUpdateUi(cfg.appLang)
+        if (AppUpdateChecker.shouldAutoCheck(this)) {
+            triggerAppUpdateCheck(force = false, showDialogOnAvailable = false, showToastIfUpToDate = false)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val apk = pendingInstallApk ?: return
+        if (packageManager.canRequestPackageInstalls()) {
+            pendingInstallApk = null
+            if (apk.exists()) {
+                launchApkInstaller(apk)
+            }
+        }
     }
 
     override fun onDestroy() {
         langAnimator?.cancel()
         previewAnimator?.cancel()
+        downloadDialog?.dismiss()
+        downloadDialog = null
+        downloadProgressText = null
         syncExecutor.shutdownNow()
+        updateExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -304,6 +356,11 @@ class MainActivity : AppCompatActivity() {
         tvMastheadSub = findViewById(R.id.tv_masthead_sub)
         btnLang = findViewById(R.id.btn_lang)
         btnPin = findViewById(R.id.btn_pin)
+        cardUpdateBanner = findViewById(R.id.card_update_banner)
+        tvUpdateTitle = findViewById(R.id.tv_update_title)
+        tvUpdateSub = findViewById(R.id.tv_update_sub)
+        btnUpdateNow = findViewById(R.id.btn_update_now)
+        btnUpdateDismiss = findViewById(R.id.btn_update_dismiss)
         imgStageDividerTop = findViewById(R.id.img_stage_divider_top)
         imgStageDividerBot = findViewById(R.id.img_stage_divider_bot)
         imgTargetsDivider = findViewById(R.id.img_targets_divider)
@@ -347,6 +404,10 @@ class MainActivity : AppCompatActivity() {
         btnEv1Time = findViewById(R.id.btn_ev1_time)
         tvEv1Time = findViewById(R.id.tv_ev1_time)
         tvEv1Remaining = findViewById(R.id.tv_ev1_remaining)
+        tvMilestoneBetaEnd = findViewById(R.id.tv_milestone_beta_end)
+        tvEv1EndRemaining = findViewById(R.id.tv_ev1_end_remaining)
+        btnEv1EndTime = findViewById(R.id.btn_ev1_end_time)
+        tvEv1EndTime = findViewById(R.id.tv_ev1_end_time)
         tvMilestoneRelease = findViewById(R.id.tv_milestone_release)
         tilEv2Title = findViewById(R.id.til_ev2_title)
         etEv2Title = findViewById(R.id.et_ev2_title)
@@ -358,6 +419,8 @@ class MainActivity : AppCompatActivity() {
         tvScheduleSyncStatus = findViewById(R.id.tv_schedule_sync_status)
         btnScheduleReset = findViewById(R.id.btn_schedule_reset)
         btnScheduleSync = findViewById(R.id.btn_schedule_sync)
+        tvAppVersion = findViewById(R.id.tv_app_version)
+        btnCheckAppUpdate = findViewById(R.id.btn_check_app_update)
         btnApply = findViewById(R.id.btn_apply)
 
         btnApply.setOnClickListener {
@@ -414,14 +477,31 @@ class MainActivity : AppCompatActivity() {
             triggerRemoteScheduleSync(force = true, showToast = false)
         }
 
+        btnUpdateNow.setOnClickListener {
+            availableRelease?.let { showUpdateDialog(it) }
+        }
+
+        btnUpdateDismiss.setOnClickListener {
+            availableRelease?.let { AppUpdateChecker.dismissUpdate(this, it.tagName) }
+            availableRelease = null
+            updateAppUpdateUi()
+        }
+
+        btnCheckAppUpdate.setOnClickListener {
+            triggerAppUpdateCheck(force = true, showDialogOnAvailable = true, showToastIfUpToDate = true)
+        }
+
         listOf(
             btnApply,
             btnLang,
             btnPin,
+            btnUpdateNow,
             btnEv1Time,
+            btnEv1EndTime,
             btnEv2Time,
             btnScheduleReset,
             btnScheduleSync,
+            btnCheckAppUpdate,
             cardArtSculpted,
             cardArtCrimson,
             cardArtCathedral,
@@ -483,6 +563,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             cfg.ev1Label
         }
+        val nextEv1End = if (!cfg.ev1TextCustomized) {
+            WidgetPrefs.defaultEventEndLabel(this, nextLang)
+        } else {
+            cfg.ev1EndLabel
+        }
         val nextEv2 = if (!cfg.ev2TextCustomized) {
             WidgetPrefs.defaultEventLabel(this, 2, nextLang)
         } else {
@@ -490,7 +575,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (!ValueAnimator.areAnimatorsEnabled()) {
-            cfg = cfg.copy(appLang = nextLang, ev1Label = nextEv1, ev2Label = nextEv2)
+            cfg = cfg.copy(
+                appLang = nextLang,
+                ev1Label = nextEv1,
+                ev1EndLabel = nextEv1End,
+                ev2Label = nextEv2
+            )
             WidgetPrefs.save(this, cfg)
             applyLanguageInPlace(nextLang)
             BaseNrfwWidgetProvider.updateAllWidgets(this)
@@ -528,7 +618,12 @@ class MainActivity : AppCompatActivity() {
                 override fun onAnimationEnd(animation: Animator) {
                     if (phase1Cancelled || isDestroyed) return
 
-                    cfg = cfg.copy(appLang = nextLang, ev1Label = nextEv1, ev2Label = nextEv2)
+                    cfg = cfg.copy(
+                        appLang = nextLang,
+                        ev1Label = nextEv1,
+                        ev1EndLabel = nextEv1End,
+                        ev2Label = nextEv2
+                    )
                     WidgetPrefs.save(this@MainActivity, cfg)
                     applyLanguageInPlace(nextLang)
                     BaseNrfwWidgetProvider.updateAllWidgets(this@MainActivity)
@@ -602,6 +697,7 @@ class MainActivity : AppCompatActivity() {
 
         tvSecTargets.text = ctx.getString(R.string.sec_targets)
         tvMilestoneBeta.text = ctx.getString(R.string.milestone_beta)
+        tvMilestoneBetaEnd.text = ctx.getString(R.string.milestone_beta_end)
         tilEv1Title.hint = ctx.getString(R.string.hint_title_primary)
         tilEv1Sub.hint = ctx.getString(R.string.hint_title_sub)
         tvMilestoneRelease.text = ctx.getString(R.string.milestone_release)
@@ -642,8 +738,9 @@ class MainActivity : AppCompatActivity() {
         etEv2Sub.setText(cfg.ev2Sub)
         suppressTextWatcher = false
 
-        updateTimeReadouts()
+        updateTimeReadouts(lang)
         updateScheduleSyncUi(lang)
+        updateAppUpdateUi(lang)
         imgPreview.setImageBitmap(WidgetArtworkRenderer.render(this, cfg, previewSize))
     }
 
@@ -691,6 +788,7 @@ class MainActivity : AppCompatActivity() {
         runCatching {
             val marcellus = Typeface.createFromAsset(assets, "fonts/MarcellusSC-Regular.otf")
             tvEv1Remaining.typeface = marcellus
+            tvEv1EndRemaining.typeface = marcellus
             tvEv2Remaining.typeface = marcellus
         }
     }
@@ -760,6 +858,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        btnEv1EndTime.setOnClickListener {
+            pickDateTime(cfg.ev1EndEpochMs) { chosen ->
+                cfg = cfg.copy(ev1EndEpochMs = chosen, ev1EndTimeCustomized = true)
+                updateTimeReadouts()
+                updateScheduleSyncUi()
+                refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
+            }
+        }
+
         btnEv2Time.setOnClickListener {
             pickDateTime(cfg.ev2EpochMs) { chosen ->
                 cfg = cfg.copy(ev2EpochMs = chosen, ev2TimeCustomized = true)
@@ -807,10 +914,12 @@ class MainActivity : AppCompatActivity() {
         val ctx = localizedContext(lang)
         val remote = WidgetPrefs.loadRemoteState(this)
         val allCustomized = cfg.ev1TimeCustomized &&
+            cfg.ev1EndTimeCustomized &&
             cfg.ev2TimeCustomized &&
             cfg.ev1TextCustomized &&
             cfg.ev2TextCustomized
         val anyCustomized = cfg.ev1TimeCustomized ||
+            cfg.ev1EndTimeCustomized ||
             cfg.ev2TimeCustomized ||
             cfg.ev1TextCustomized ||
             cfg.ev2TextCustomized
@@ -1053,11 +1162,196 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateTimeReadouts() {
+    private fun updateTimeReadouts(lang: AppLang = cfg.appLang) {
+        val ctx = localizedContext(lang)
         tvEv1Time.text = formatButtonTime(cfg.ev1EpochMs)
+        tvEv1EndTime.text = formatButtonTime(cfg.ev1EndEpochMs)
         tvEv2Time.text = formatButtonTime(cfg.ev2EpochMs)
-        tvEv1Remaining.text = formatRemainingSummary(cfg.ev1EpochMs)
-        tvEv2Remaining.text = formatRemainingSummary(cfg.ev2EpochMs)
+
+        val now = System.currentTimeMillis()
+        tvEv1Remaining.text = if (cfg.ev1EndEpochMs > cfg.ev1EpochMs && now >= cfg.ev1EpochMs) {
+            ctx.getString(R.string.remaining_beta_live_to_end)
+        } else {
+            formatRemainingSummary(cfg.ev1EpochMs, lang)
+        }
+        tvEv1EndRemaining.text = if (cfg.ev1EndEpochMs - now <= 0L) {
+            ctx.getString(R.string.remaining_ended)
+        } else {
+            formatRemainingSummary(cfg.ev1EndEpochMs, lang)
+        }
+        tvEv2Remaining.text = formatRemainingSummary(cfg.ev2EpochMs, lang)
+    }
+
+    private fun updateAppUpdateUi(lang: AppLang = cfg.appLang) {
+        val ctx = localizedContext(lang)
+        val currentVer = AppUpdateChecker.currentVersionName(this)
+        tvAppVersion.text = ctx.getString(R.string.app_version_label, currentVer)
+        btnCheckAppUpdate.text = ctx.getString(
+            if (isCheckingAppUpdate) R.string.btn_checking_app_update else R.string.btn_check_app_update
+        )
+        btnCheckAppUpdate.isEnabled = !isCheckingAppUpdate && !isDownloadingUpdate
+        btnCheckAppUpdate.alpha = if (btnCheckAppUpdate.isEnabled) 1f else 0.6f
+
+        val rel = availableRelease
+        if (rel != null && AppUpdateChecker.isNewerVersion(rel.versionName, currentVer)) {
+            cardUpdateBanner.visibility = View.VISIBLE
+            tvUpdateTitle.text = ctx.getString(R.string.update_banner_title, rel.versionName)
+            tvUpdateSub.text = ctx.getString(R.string.update_banner_sub)
+            btnUpdateNow.text = ctx.getString(R.string.btn_update_now)
+        } else {
+            cardUpdateBanner.visibility = View.GONE
+        }
+    }
+
+    private fun triggerAppUpdateCheck(
+        force: Boolean,
+        showDialogOnAvailable: Boolean,
+        showToastIfUpToDate: Boolean
+    ) {
+        if (isCheckingAppUpdate || isDestroyed || isFinishing || updateExecutor.isShutdown) return
+        isCheckingAppUpdate = true
+        updateAppUpdateUi()
+
+        updateExecutor.execute {
+            val res = AppUpdateChecker.checkForUpdate(applicationContext, force = force)
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                isCheckingAppUpdate = false
+                val ctx = localizedContext(cfg.appLang)
+                when (res) {
+                    is UpdateCheckResult.Available -> {
+                        if (force || !AppUpdateChecker.isUpdateDismissed(this@MainActivity, res.release.tagName)) {
+                            availableRelease = res.release
+                        }
+                        if (showDialogOnAvailable) {
+                            showUpdateDialog(res.release)
+                        }
+                    }
+                    is UpdateCheckResult.UpToDate -> {
+                        availableRelease = null
+                        if (showToastIfUpToDate) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                ctx.getString(R.string.toast_update_uptodate, res.currentVersion),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                    is UpdateCheckResult.Failed -> {
+                        if (showToastIfUpToDate) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                ctx.getString(R.string.toast_update_failed),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+                updateAppUpdateUi()
+            }
+        }
+    }
+
+    private fun showUpdateDialog(release: AppReleaseInfo) {
+        val ctx = localizedContext(cfg.appLang)
+        val currentVer = AppUpdateChecker.currentVersionName(this)
+        val notes = release.releaseNotes.ifBlank { ctx.getString(R.string.dialog_update_no_notes) }
+        val summary = ctx.getString(R.string.dialog_update_summary, currentVer, release.versionName, notes)
+
+        val builder = MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_NRFW_PickerDialog)
+            .setTitle(ctx.getString(R.string.dialog_update_title, release.versionName))
+            .setMessage(summary)
+            .setNegativeButton(ctx.getString(R.string.dialog_update_btn_later), null)
+            .setNeutralButton(ctx.getString(R.string.dialog_update_btn_browser)) { _, _ ->
+                openBrowserUrl(release.htmlUrl)
+            }
+        if (release.apkUrl.isNotBlank()) {
+            builder.setPositiveButton(ctx.getString(R.string.dialog_update_btn_install)) { _, _ ->
+                startApkDownload(release)
+            }
+        }
+        builder.show()
+    }
+
+    private fun openBrowserUrl(url: String) {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+    }
+
+    private fun startApkDownload(release: AppReleaseInfo) {
+        if (isDownloadingUpdate || isDestroyed || isFinishing || updateExecutor.isShutdown) return
+        isDownloadingUpdate = true
+        updateAppUpdateUi()
+
+        val ctx = localizedContext(cfg.appLang)
+        val msgTv = TextView(this).apply {
+            setPadding(dp(24), dp(18), dp(24), dp(18))
+            setTextColor(Color.parseColor("#EFE4CE"))
+            textSize = 14f
+            text = ctx.getString(R.string.dialog_downloading_progress, release.versionName, 0)
+        }
+        downloadProgressText = msgTv
+        downloadDialog = MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_NRFW_PickerDialog)
+            .setTitle(ctx.getString(R.string.dialog_downloading_title))
+            .setView(msgTv)
+            .setCancelable(false)
+            .show()
+
+        updateExecutor.execute {
+            val dlResult = AppUpdateChecker.downloadApk(applicationContext, release) { pct ->
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) {
+                        downloadProgressText?.text = localizedContext(cfg.appLang)
+                            .getString(R.string.dialog_downloading_progress, release.versionName, pct)
+                    }
+                }
+            }
+            runOnUiThread {
+                downloadDialog?.dismiss()
+                downloadDialog = null
+                downloadProgressText = null
+                isDownloadingUpdate = false
+                updateAppUpdateUi()
+                if (isDestroyed || isFinishing) return@runOnUiThread
+
+                dlResult.onSuccess { file ->
+                    launchApkInstaller(file)
+                }.onFailure { err ->
+                    val errText = err.message ?: "error"
+                    Toast.makeText(
+                        this@MainActivity,
+                        localizedContext(cfg.appLang).getString(R.string.toast_update_download_failed, errText),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun launchApkInstaller(apkFile: File) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            pendingInstallApk = apkFile
+            Toast.makeText(
+                this,
+                localizedContext(cfg.appLang).getString(R.string.toast_install_permission),
+                Toast.LENGTH_LONG
+            ).show()
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            }
+            return
+        }
+        runCatching {
+            startActivity(AppUpdateChecker.buildInstallIntent(this, apkFile))
+        }.onFailure {
+            availableRelease?.let { openBrowserUrl(it.htmlUrl) }
+        }
     }
 
     private fun setupDropdown(

@@ -32,7 +32,10 @@
 
     <string name="sec_targets">Fate Milestones</string>
     <string name="milestone_beta">Open Beta</string>
+    <string name="milestone_beta_end">Open Beta Ends (auto after start)</string>
     <string name="milestone_release">Full Release</string>
+    <string name="remaining_beta_live_to_end">Live · Counting to close</string>
+    <string name="remaining_ended">Ended</string>
     <string name="hint_title_primary">Title</string>
     <string name="hint_title_sub">Subtitle</string>
 
@@ -47,6 +50,25 @@
     <string name="toast_schedule_uptodate">Already on the latest default schedule</string>
     <string name="toast_schedule_failed">Could not reach GitHub schedule; keeping current dates</string>
     <string name="toast_schedule_reset">Restored official default schedule</string>
+
+    <string name="update_banner_title">New version v%1$s available</string>
+    <string name="update_banner_sub">Tap to review notes &amp; upgrade in-place</string>
+    <string name="btn_update_now">Update</string>
+    <string name="btn_check_app_update">Check Update</string>
+    <string name="btn_checking_app_update">Checking…</string>
+    <string name="app_version_label">Version v%1$s</string>
+    <string name="dialog_update_title">Update Available · v%1$s</string>
+    <string name="dialog_update_summary">Current: v%1$s → Latest: v%2$s\n\n%3$s</string>
+    <string name="dialog_update_no_notes">Includes latest improvements and fixes from GitHub Releases.</string>
+    <string name="dialog_update_btn_install">Download &amp; Install</string>
+    <string name="dialog_update_btn_browser">GitHub Releases</string>
+    <string name="dialog_update_btn_later">Later</string>
+    <string name="dialog_downloading_title">Downloading Update</string>
+    <string name="dialog_downloading_progress">Downloading v%1$s… %2$d%%</string>
+    <string name="toast_update_uptodate">Already on the latest version (v%1$s)</string>
+    <string name="toast_update_failed">Could not check for updates; try again later</string>
+    <string name="toast_update_download_failed">Download failed (%1$s); you can download from GitHub Releases</string>
+    <string name="toast_install_permission">Allow installing updates from this app, then return to continue</string>
 
     <string name="btn_apply">Apply &amp; Refresh All Widgets</string>
     <string name="toast_saved">Saved and refreshed all home widgets</string>

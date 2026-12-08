@@ -494,7 +494,8 @@ object WidgetArtworkRenderer {
         colW: Float,
         centered: Boolean,
         daysSize: Float,
-        hmSize: Float
+        hmSize: Float,
+        isEndPhase: Boolean = false
     ) {
         val cnTf = typeface(context, "NotoSerifSC-Bold.otf")
         val subTf = typeface(context, "MarcellusSC-Regular.otf")
@@ -544,7 +545,11 @@ object WidgetArtworkRenderer {
         // Giant Days + unit
         val isZh = cfg.appLang == AppLang.ZH
         val unitStr = if (isZh) "天" else "D"
-        val liveStr = if (isZh) "已到来" else "LIVE"
+        val liveStr = if (isEndPhase) {
+            if (isZh) "已结束" else "ENDED"
+        } else {
+            if (isZh) "已到来" else "LIVE"
+        }
         val daysStr = if (parts.isLive) liveStr else parts.days.toString()
         val yDays = ySub + daysSize * 1.02f
         val daysPaint = makeGoldPaint(
@@ -702,7 +707,13 @@ object WidgetArtworkRenderer {
         val evTop = startY + (if (headerH > 0f) headerH + 34f else 0f)
         val axisGap = 38f
         val colW = (contentMaxW - axisGap) / 2f
-        drawEventColumn(context, canvas, cfg, cfg.ev1Label, cfg.ev1Sub, cfg.ev1EpochMs, padX, evTop, colW, centered, 108f, 40f)
+        val ev1 = cfg.activeEv1()
+        drawEventColumn(
+            context, canvas, cfg,
+            ev1.label, ev1.sub, ev1.targetMs,
+            padX, evTop, colW, centered, 108f, 40f,
+            isEndPhase = ev1.isEndPhase
+        )
         drawAxisGem(canvas, padX + colW + axisGap / 2f, evTop + 20f, evTop + 218f, horizontal = false)
         drawEventColumn(context, canvas, cfg, cfg.ev2Label, cfg.ev2Sub, cfg.ev2EpochMs, padX + colW + axisGap, evTop, colW, centered, 108f, 40f)
     }
@@ -730,7 +741,13 @@ object WidgetArtworkRenderer {
             y += headerH + 34f
         }
 
-        drawEventColumn(context, canvas, cfg, cfg.ev1Label, cfg.ev1Sub, cfg.ev1EpochMs, padX, y, contentMaxW, centered, 114f, 42f)
+        val ev1 = cfg.activeEv1()
+        drawEventColumn(
+            context, canvas, cfg,
+            ev1.label, ev1.sub, ev1.targetMs,
+            padX, y, contentMaxW, centered, 114f, 42f,
+            isEndPhase = ev1.isEndPhase
+        )
         y += blockH
         drawAxisGem(canvas, padX + contentMaxW / 2f, y + 6f, y + 30f, horizontal = true, left = padX, right = padX + contentMaxW)
         y += 36f
@@ -762,8 +779,13 @@ object WidgetArtworkRenderer {
         val unitStr = if (isZh) "天" else "D"
         val liveStr = if (isZh) "已到来" else "LIVE"
 
-        fun drawSlimEvent(title: String, epochMs: Long, ex: Float) {
+        fun drawSlimEvent(title: String, epochMs: Long, ex: Float, isEndPhase: Boolean = false) {
             val parts = splitRemaining(epochMs)
+            val eventLiveStr = if (isEndPhase) {
+                if (isZh) "已结束" else "ENDED"
+            } else {
+                liveStr
+            }
             val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = cnTf; textSize = 31f; color = Color.parseColor("#F1E4CB")
                 setShadowLayer(4f, 0f, 2f, Color.BLACK)
@@ -771,7 +793,7 @@ object WidgetArtworkRenderer {
             canvas.drawText(title, ex, 66f, titleP)
             if (parts.isLive) {
                 val liveP = makeGoldPaint(context, if (isZh) cnTf else subTf, 46f, cfg.goldTexture, 92f, 144f)
-                drawGoldText(canvas, liveStr, ex, 138f, liveP)
+                drawGoldText(canvas, eventLiveStr, ex, 138f, liveP)
             } else {
                 val dStr = parts.days.toString()
                 val dPaint = makeGoldPaint(context, numTf, 74f, cfg.goldTexture, 78f, 148f)
@@ -788,7 +810,8 @@ object WidgetArtworkRenderer {
             drawHmRow(context, canvas, cfg, parts, ex, ex, 192f, 36f, false, numTf, cnTf)
         }
 
-        drawSlimEvent(cfg.ev1Label, cfg.ev1EpochMs, x)
+        val ev1 = cfg.activeEv1()
+        drawSlimEvent(ev1.label, ev1.targetMs, x, isEndPhase = ev1.isEndPhase)
         drawAxisGem(canvas, x + colW + 15f, 32f, h - 32f, horizontal = false)
         drawSlimEvent(cfg.ev2Label, cfg.ev2EpochMs, x + colW + 30f)
     }
@@ -808,7 +831,13 @@ object WidgetArtworkRenderer {
         val unitStr = if (isZh) "天" else "D"
         val liveStr = if (isZh) "已到来" else "LIVE"
         val unitTf = if (isZh) cnTf else subTf
-        val p1 = splitRemaining(cfg.ev1EpochMs)
+        val ev1 = cfg.activeEv1()
+        val ev1LiveStr = if (ev1.isEndPhase) {
+            if (isZh) "已结束" else "ENDED"
+        } else {
+            liveStr
+        }
+        val p1 = splitRemaining(ev1.targetMs)
         val p2 = splitRemaining(cfg.ev2EpochMs)
         val ev1Digits = if (p1.isLive) 3 else p1.days.toString().length
 
@@ -821,15 +850,15 @@ object WidgetArtworkRenderer {
             val stampP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = subTf; textSize = 32f; color = Color.argb(195, 224, 186, 114)
             }
-            val s1 = formatShortDate(cfg.ev1EpochMs)
-            val t1W = titleP.measureText(cfg.ev1Label)
+            val s1 = formatShortDate(ev1.targetMs)
+            val t1W = titleP.measureText(ev1.label)
             val d1W = stampP.measureText(s1)
             val headX = w / 2f - (t1W + 16f + d1W) / 2f
             val yT1 = 84f
-            canvas.drawText(cfg.ev1Label, headX, yT1, titleP)
+            canvas.drawText(ev1.label, headX, yT1, titleP)
             canvas.drawText(s1, headX + t1W + 16f, yT1, stampP)
 
-            if (cfg.ev1Sub.isNotBlank() && !cfg.ev1Sub.equals(cfg.ev1Label, ignoreCase = true)) {
+            if (ev1.sub.isNotBlank() && !ev1.sub.equals(ev1.label, ignoreCase = true)) {
                 val subP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     typeface = subTf
                     textSize = 22f
@@ -837,7 +866,7 @@ object WidgetArtworkRenderer {
                     letterSpacing = 0.14f
                     textAlign = Paint.Align.CENTER
                 }
-                canvas.drawText(cfg.ev1Sub, w / 2f, 118f, subP)
+                canvas.drawText(ev1.sub, w / 2f, 118f, subP)
             }
 
             val daysSize1 = when {
@@ -850,7 +879,7 @@ object WidgetArtworkRenderer {
                 ev1Digits >= 3 -> 284f
                 else -> 300f
             }
-            val dStr1 = if (p1.isLive) liveStr else p1.days.toString()
+            val dStr1 = if (p1.isLive) ev1LiveStr else p1.days.toString()
             val dPaint1 = makeGoldPaint(
                 context, if (p1.isLive) unitTf else numTf,
                 daysSize1, cfg.goldTexture, yD1 - daysSize1, yD1
@@ -903,12 +932,12 @@ object WidgetArtworkRenderer {
         val stampP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = subTf; textSize = 28f; color = Color.argb(195, 224, 186, 114)
         }
-        val s1 = formatShortDate(cfg.ev1EpochMs)
-        val t1W = titleP.measureText(cfg.ev1Label)
+        val s1 = formatShortDate(ev1.targetMs)
+        val t1W = titleP.measureText(ev1.label)
         val d1W = stampP.measureText(s1)
         val headX = w / 2f - (t1W + 14f + d1W) / 2f
         val yT1 = 194f
-        canvas.drawText(cfg.ev1Label, headX, yT1, titleP)
+        canvas.drawText(ev1.label, headX, yT1, titleP)
         canvas.drawText(s1, headX + t1W + 14f, yT1, stampP)
 
         val daysSize1 = when {
@@ -921,7 +950,7 @@ object WidgetArtworkRenderer {
             ev1Digits >= 3 -> 328f
             else -> 342f
         }
-        val dStr1 = if (p1.isLive) liveStr else p1.days.toString()
+        val dStr1 = if (p1.isLive) ev1LiveStr else p1.days.toString()
         val dPaint1 = makeGoldPaint(
             context, if (p1.isLive) unitTf else numTf,
             daysSize1, cfg.goldTexture, yD1 - daysSize1, yD1

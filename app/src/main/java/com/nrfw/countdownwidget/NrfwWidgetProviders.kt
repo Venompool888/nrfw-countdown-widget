@@ -113,7 +113,11 @@ class RemoteScheduleSyncWorker(appContext: Context, params: WorkerParameters) :
     CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val result = withContext(Dispatchers.IO) {
-            RemoteScheduleSync.syncNow(applicationContext, force = false)
+            val syncResult = RemoteScheduleSync.syncNow(applicationContext, force = false)
+            if (AppUpdateChecker.shouldAutoCheck(applicationContext)) {
+                AppUpdateChecker.checkForUpdate(applicationContext, force = false)
+            }
+            syncResult
         }
         if (result is ScheduleSyncResult.Updated && WidgetUpdateScheduler.hasAnyActiveWidgets(applicationContext)) {
             BaseNrfwWidgetProvider.updateAllWidgets(applicationContext)

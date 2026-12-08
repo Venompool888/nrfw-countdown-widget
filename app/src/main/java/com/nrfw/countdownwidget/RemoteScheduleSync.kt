@@ -15,6 +15,10 @@ data class RemoteScheduleData(
     val ev1LabelEn: String,
     val ev1Sub: String,
     val ev1EpochMs: Long,
+    val ev1EndLabelZh: String,
+    val ev1EndLabelEn: String,
+    val ev1EndSub: String,
+    val ev1EndEpochMs: Long,
     val ev2LabelZh: String,
     val ev2LabelEn: String,
     val ev2Sub: String,
@@ -54,6 +58,8 @@ object RemoteScheduleSync {
         val ev2 = events.optJSONObject("ev2") ?: return@runCatching null
 
         val ev1Epoch = parseEventEpoch(ev1) ?: return@runCatching null
+        val ev1EndEpoch = parseOptionalEventEpoch(ev1, "endTargetUtc", "endTargetEpochMs")
+            ?: WidgetPrefs.defaultEv1EndMs()
         val ev2Epoch = parseEventEpoch(ev2) ?: return@runCatching null
 
         RemoteScheduleData(
@@ -63,6 +69,10 @@ object RemoteScheduleSync {
             ev1LabelEn = sanitizeText(ev1.optString("labelEn", ""), "Open Beta"),
             ev1Sub = sanitizeText(ev1.optString("sub", ""), "OPEN BETA"),
             ev1EpochMs = ev1Epoch,
+            ev1EndLabelZh = sanitizeText(ev1.optString("endLabelZh", ""), "公测结束"),
+            ev1EndLabelEn = sanitizeText(ev1.optString("endLabelEn", ""), "Beta Ends"),
+            ev1EndSub = sanitizeText(ev1.optString("endSub", ""), "BETA CLOSES"),
+            ev1EndEpochMs = ev1EndEpoch,
             ev2LabelZh = sanitizeText(ev2.optString("labelZh", ""), "正式版 1.0"),
             ev2LabelEn = sanitizeText(ev2.optString("labelEn", ""), "Version 1.0"),
             ev2Sub = sanitizeText(ev2.optString("sub", ""), "FULL RELEASE"),
@@ -77,6 +87,7 @@ object RemoteScheduleSync {
 
             if (!force &&
                 cfg.ev1TimeCustomized &&
+                cfg.ev1EndTimeCustomized &&
                 cfg.ev2TimeCustomized &&
                 cfg.ev1TextCustomized &&
                 cfg.ev2TextCustomized
@@ -84,6 +95,7 @@ object RemoteScheduleSync {
                 return ScheduleSyncResult.SkippedCustomized
             }
 
+            val userAgent = "NRFW-CountdownWidget/${AppUpdateChecker.currentVersionName(context)}"
             val ifNoneMatch = if (!force && remote.etag.isNotBlank() && remote.revision > 0) {
                 remote.etag
             } else {
@@ -91,7 +103,7 @@ object RemoteScheduleSync {
             }
 
             var lastError = "unavailable"
-            when (val primary = fetchAndParse(PRIMARY_URL, ifNoneMatch)) {
+            when (val primary = fetchAndParse(PRIMARY_URL, userAgent, ifNoneMatch)) {
                 is FetchOutcome.NotModified -> {
                     WidgetPrefs.markRemoteChecked(context)
                     return ScheduleSyncResult.UpToDate(remote.revision)
@@ -109,7 +121,7 @@ object RemoteScheduleSync {
                 }
             }
 
-            when (val mirror = fetchAndParse(MIRROR_URL, ifNoneMatch = null)) {
+            when (val mirror = fetchAndParse(MIRROR_URL, userAgent, ifNoneMatch = null)) {
                 is FetchOutcome.NotModified -> {
                     WidgetPrefs.markRemoteChecked(context)
                     ScheduleSyncResult.UpToDate(remote.revision)
@@ -129,14 +141,21 @@ object RemoteScheduleSync {
         }
     }
 
-    private fun parseEventEpoch(evObj: JSONObject): Long? {
-        val targetUtc = evObj.optString("targetUtc", "").trim()
+    private fun parseEventEpoch(evObj: JSONObject): Long? =
+        parseOptionalEventEpoch(evObj, "targetUtc", "targetEpochMs")
+
+    private fun parseOptionalEventEpoch(
+        evObj: JSONObject,
+        utcKey: String,
+        epochKey: String
+    ): Long? {
+        val targetUtc = evObj.optString(utcKey, "").trim()
         val fromIso = if (targetUtc.isNotEmpty()) {
             runCatching { Instant.parse(targetUtc).toEpochMilli() }.getOrNull()
         } else {
             null
         }
-        val epochMs = fromIso ?: evObj.optLong("targetEpochMs", -1L).takeIf { it > 0L } ?: return null
+        val epochMs = fromIso ?: evObj.optLong(epochKey, -1L).takeIf { it > 0L } ?: return null
         return epochMs.takeIf { it in MIN_VALID_EPOCH_MS..MAX_VALID_EPOCH_MS }
     }
 
@@ -151,7 +170,7 @@ object RemoteScheduleSync {
         data class Error(val reason: String) : FetchOutcome()
     }
 
-    private fun fetchAndParse(urlStr: String, ifNoneMatch: String?): FetchOutcome {
+    private fun fetchAndParse(urlStr: String, userAgent: String, ifNoneMatch: String?): FetchOutcome {
         var conn: HttpURLConnection? = null
         return try {
             val url = URL(urlStr)
@@ -165,7 +184,7 @@ object RemoteScheduleSync {
                 readTimeout = READ_TIMEOUT_MS
                 useCaches = false
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "NRFW-CountdownWidget/1.1.0")
+                setRequestProperty("User-Agent", userAgent)
                 if (!ifNoneMatch.isNullOrBlank()) {
                     setRequestProperty("If-None-Match", ifNoneMatch)
                 }

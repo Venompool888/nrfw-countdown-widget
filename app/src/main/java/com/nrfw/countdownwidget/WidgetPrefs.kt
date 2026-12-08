@@ -71,6 +71,13 @@ enum class WidgetSize(val id: String, val widthPx: Int, val heightPx: Int) {
     }
 }
 
+data class ActiveEventDisplay(
+    val label: String,
+    val sub: String,
+    val targetMs: Long,
+    val isEndPhase: Boolean
+)
+
 data class WidgetConfig(
     val appLang: AppLang,
     val artStyle: ArtStyle,
@@ -89,8 +96,30 @@ data class WidgetConfig(
     val ev1TimeCustomized: Boolean = false,
     val ev2TimeCustomized: Boolean = false,
     val ev1TextCustomized: Boolean = false,
-    val ev2TextCustomized: Boolean = false
-)
+    val ev2TextCustomized: Boolean = false,
+    val ev1EndLabel: String = "Beta Ends",
+    val ev1EndSub: String = "BETA CLOSES",
+    val ev1EndEpochMs: Long = WidgetPrefs.defaultEv1EndMs(),
+    val ev1EndTimeCustomized: Boolean = false
+) {
+    fun activeEv1(nowMs: Long = System.currentTimeMillis()): ActiveEventDisplay {
+        return if (ev1EndEpochMs > ev1EpochMs && nowMs >= ev1EpochMs) {
+            ActiveEventDisplay(
+                label = if (!ev1TextCustomized) ev1EndLabel else ev1Label,
+                sub = if (!ev1TextCustomized) ev1EndSub else ev1Sub,
+                targetMs = ev1EndEpochMs,
+                isEndPhase = true
+            )
+        } else {
+            ActiveEventDisplay(
+                label = ev1Label,
+                sub = ev1Sub,
+                targetMs = ev1EpochMs,
+                isEndPhase = false
+            )
+        }
+    }
+}
 
 data class RemoteScheduleState(
     val revision: Int,
@@ -102,6 +131,10 @@ data class RemoteScheduleState(
     val ev1LabelEn: String,
     val ev1Sub: String,
     val ev1EpochMs: Long,
+    val ev1EndLabelZh: String,
+    val ev1EndLabelEn: String,
+    val ev1EndSub: String,
+    val ev1EndEpochMs: Long,
     val ev2LabelZh: String,
     val ev2LabelEn: String,
     val ev2Sub: String,
@@ -114,6 +147,7 @@ object WidgetPrefs {
     private const val KEY_EV2_MIGRATED_UTC_20270311 = "ev2MigratedUtc20270311T00Z"
 
     private const val KEY_EV1_TIME_CUSTOMIZED = "ev1TimeCustomized"
+    private const val KEY_EV1_END_TIME_CUSTOMIZED = "ev1EndTimeCustomized"
     private const val KEY_EV2_TIME_CUSTOMIZED = "ev2TimeCustomized"
     private const val KEY_EV1_TEXT_CUSTOMIZED = "ev1TextCustomized"
     private const val KEY_EV2_TEXT_CUSTOMIZED = "ev2TextCustomized"
@@ -127,6 +161,10 @@ object WidgetPrefs {
     private const val KEY_REMOTE_EV1_LABEL_EN = "remoteEv1LabelEn"
     private const val KEY_REMOTE_EV1_SUB = "remoteEv1Sub"
     private const val KEY_REMOTE_EV1_EPOCH_MS = "remoteEv1EpochMs"
+    private const val KEY_REMOTE_EV1_END_LABEL_ZH = "remoteEv1EndLabelZh"
+    private const val KEY_REMOTE_EV1_END_LABEL_EN = "remoteEv1EndLabelEn"
+    private const val KEY_REMOTE_EV1_END_SUB = "remoteEv1EndSub"
+    private const val KEY_REMOTE_EV1_END_EPOCH_MS = "remoteEv1EndEpochMs"
     private const val KEY_REMOTE_EV2_LABEL_ZH = "remoteEv2LabelZh"
     private const val KEY_REMOTE_EV2_LABEL_EN = "remoteEv2LabelEn"
     private const val KEY_REMOTE_EV2_SUB = "remoteEv2Sub"
@@ -135,6 +173,9 @@ object WidgetPrefs {
     private const val BUILTIN_EV1_LABEL_ZH = "公测更新"
     private const val BUILTIN_EV1_LABEL_EN = "Open Beta"
     private const val BUILTIN_EV1_SUB = "OPEN BETA"
+    private const val BUILTIN_EV1_END_LABEL_ZH = "公测结束"
+    private const val BUILTIN_EV1_END_LABEL_EN = "Beta Ends"
+    private const val BUILTIN_EV1_END_SUB = "BETA CLOSES"
     private const val BUILTIN_EV2_LABEL_ZH = "正式版 1.0"
     private const val BUILTIN_EV2_LABEL_EN = "Version 1.0"
     private const val BUILTIN_EV2_SUB = "FULL RELEASE"
@@ -221,6 +262,8 @@ object WidgetPrefs {
 
     fun defaultEv1Ms(): Long = defaultUtcDateTimeMs(2026, Calendar.DECEMBER, 17, 17, 0)
 
+    fun defaultEv1EndMs(): Long = defaultUtcDateTimeMs(2027, Calendar.JANUARY, 4, 0, 0)
+
     fun defaultEv2Ms(): Long = defaultUtcDateTimeMs(2027, Calendar.MARCH, 11, 0, 0)
 
     private fun detectSystemLang(context: Context): AppLang {
@@ -232,6 +275,7 @@ object WidgetPrefs {
     fun loadRemoteState(context: Context): RemoteScheduleState {
         val sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val builtInEv1 = defaultEv1Ms()
+        val builtInEv1End = defaultEv1EndMs()
         val builtInEv2 = defaultEv2Ms()
         return RemoteScheduleState(
             revision = sp.getInt(KEY_REMOTE_REVISION, 0),
@@ -243,6 +287,13 @@ object WidgetPrefs {
             ev1LabelEn = sp.getString(KEY_REMOTE_EV1_LABEL_EN, BUILTIN_EV1_LABEL_EN) ?: BUILTIN_EV1_LABEL_EN,
             ev1Sub = sp.getString(KEY_REMOTE_EV1_SUB, BUILTIN_EV1_SUB) ?: BUILTIN_EV1_SUB,
             ev1EpochMs = sp.getLong(KEY_REMOTE_EV1_EPOCH_MS, builtInEv1).let { if (it > 0L) it else builtInEv1 },
+            ev1EndLabelZh = sp.getString(KEY_REMOTE_EV1_END_LABEL_ZH, BUILTIN_EV1_END_LABEL_ZH)
+                ?: BUILTIN_EV1_END_LABEL_ZH,
+            ev1EndLabelEn = sp.getString(KEY_REMOTE_EV1_END_LABEL_EN, BUILTIN_EV1_END_LABEL_EN)
+                ?: BUILTIN_EV1_END_LABEL_EN,
+            ev1EndSub = sp.getString(KEY_REMOTE_EV1_END_SUB, BUILTIN_EV1_END_SUB) ?: BUILTIN_EV1_END_SUB,
+            ev1EndEpochMs = sp.getLong(KEY_REMOTE_EV1_END_EPOCH_MS, builtInEv1End)
+                .let { if (it > 0L) it else builtInEv1End },
             ev2LabelZh = sp.getString(KEY_REMOTE_EV2_LABEL_ZH, BUILTIN_EV2_LABEL_ZH) ?: BUILTIN_EV2_LABEL_ZH,
             ev2LabelEn = sp.getString(KEY_REMOTE_EV2_LABEL_EN, BUILTIN_EV2_LABEL_EN) ?: BUILTIN_EV2_LABEL_EN,
             ev2Sub = sp.getString(KEY_REMOTE_EV2_SUB, BUILTIN_EV2_SUB) ?: BUILTIN_EV2_SUB,
@@ -276,6 +327,20 @@ object WidgetPrefs {
         }
     }
 
+    fun defaultEventEndLabel(context: Context, lang: AppLang): String {
+        val remote = loadRemoteState(context)
+        return if (remote.revision > 0) {
+            if (lang == AppLang.ZH) remote.ev1EndLabelZh else remote.ev1EndLabelEn
+        } else {
+            if (lang == AppLang.ZH) BUILTIN_EV1_END_LABEL_ZH else BUILTIN_EV1_END_LABEL_EN
+        }
+    }
+
+    fun defaultEventEndSub(context: Context): String {
+        val remote = loadRemoteState(context)
+        return if (remote.revision > 0) remote.ev1EndSub else BUILTIN_EV1_END_SUB
+    }
+
     fun markRemoteChecked(context: Context, nowMs: Long = System.currentTimeMillis()) {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -300,6 +365,11 @@ object WidgetPrefs {
             sp.getLong(KEY_REMOTE_EV1_EPOCH_MS, defaultEv1Ms()).let { if (it > 0L) it else defaultEv1Ms() }
         } else {
             defaultEv1Ms()
+        }
+        val defaultEv1EndTarget = if (remoteRevision > 0) {
+            sp.getLong(KEY_REMOTE_EV1_END_EPOCH_MS, defaultEv1EndMs()).let { if (it > 0L) it else defaultEv1EndMs() }
+        } else {
+            defaultEv1EndMs()
         }
         val defaultEv2Target = if (remoteRevision > 0) {
             sp.getLong(KEY_REMOTE_EV2_EPOCH_MS, defaultEv2Ms()).let { if (it > 0L) it else defaultEv2Ms() }
@@ -355,8 +425,11 @@ object WidgetPrefs {
         val defaultEv2 = defaultEventLabel(context, 2, appLang)
         val defaultEv1Sub = defaultEventSub(context, 1)
         val defaultEv2Sub = defaultEventSub(context, 2)
+        val defaultEv1EndLabel = defaultEventEndLabel(context, appLang)
+        val defaultEv1EndSub = defaultEventEndSub(context)
         val rawEv1 = sp.getString("ev1Label", null)
         val rawEv2 = sp.getString("ev2Label", null)
+        val rawEv1End = sp.getString("ev1EndLabel", null)
         val ev1Label = if (!hasSavedLang && appLang == AppLang.EN && (rawEv1 == null || rawEv1 == BUILTIN_EV1_LABEL_ZH)) {
             defaultEv1
         } else {
@@ -366,6 +439,15 @@ object WidgetPrefs {
             defaultEv2
         } else {
             rawEv2 ?: defaultEv2
+        }
+        val ev1TextCustomized = sp.getBoolean(KEY_EV1_TEXT_CUSTOMIZED, false)
+        val ev1EndLabel = if (!ev1TextCustomized) {
+            defaultEv1EndLabel
+        } else {
+            rawEv1End ?: defaultEv1EndLabel
+        }
+        val ev1EndEpochMs = sp.getLong("ev1EndEpochMs", defaultEv1EndTarget).let {
+            if (it > 0L) it else defaultEv1EndTarget
         }
 
         return WidgetConfig(
@@ -385,8 +467,12 @@ object WidgetPrefs {
             ev2EpochMs = ev2EpochMs,
             ev1TimeCustomized = ev1TimeCustomized,
             ev2TimeCustomized = ev2TimeCustomized,
-            ev1TextCustomized = sp.getBoolean(KEY_EV1_TEXT_CUSTOMIZED, false),
-            ev2TextCustomized = sp.getBoolean(KEY_EV2_TEXT_CUSTOMIZED, false)
+            ev1TextCustomized = ev1TextCustomized,
+            ev2TextCustomized = sp.getBoolean(KEY_EV2_TEXT_CUSTOMIZED, false),
+            ev1EndLabel = ev1EndLabel,
+            ev1EndSub = if (!ev1TextCustomized) defaultEv1EndSub else (sp.getString("ev1EndSub", defaultEv1EndSub) ?: defaultEv1EndSub),
+            ev1EndEpochMs = ev1EndEpochMs,
+            ev1EndTimeCustomized = sp.getBoolean(KEY_EV1_END_TIME_CUSTOMIZED, false)
         )
     }
 
@@ -403,10 +489,14 @@ object WidgetPrefs {
             .putString("ev1Label", cfg.ev1Label)
             .putString("ev1Sub", cfg.ev1Sub)
             .putLong("ev1EpochMs", cfg.ev1EpochMs)
+            .putString("ev1EndLabel", cfg.ev1EndLabel)
+            .putString("ev1EndSub", cfg.ev1EndSub)
+            .putLong("ev1EndEpochMs", cfg.ev1EndEpochMs)
             .putString("ev2Label", cfg.ev2Label)
             .putString("ev2Sub", cfg.ev2Sub)
             .putLong("ev2EpochMs", cfg.ev2EpochMs)
             .putBoolean(KEY_EV1_TIME_CUSTOMIZED, cfg.ev1TimeCustomized)
+            .putBoolean(KEY_EV1_END_TIME_CUSTOMIZED, cfg.ev1EndTimeCustomized)
             .putBoolean(KEY_EV2_TIME_CUSTOMIZED, cfg.ev2TimeCustomized)
             .putBoolean(KEY_EV1_TEXT_CUSTOMIZED, cfg.ev1TextCustomized)
             .putBoolean(KEY_EV2_TEXT_CUSTOMIZED, cfg.ev2TextCustomized)
@@ -431,6 +521,10 @@ object WidgetPrefs {
             .putString(KEY_REMOTE_EV1_LABEL_EN, remote.ev1LabelEn)
             .putString(KEY_REMOTE_EV1_SUB, remote.ev1Sub)
             .putLong(KEY_REMOTE_EV1_EPOCH_MS, remote.ev1EpochMs)
+            .putString(KEY_REMOTE_EV1_END_LABEL_ZH, remote.ev1EndLabelZh)
+            .putString(KEY_REMOTE_EV1_END_LABEL_EN, remote.ev1EndLabelEn)
+            .putString(KEY_REMOTE_EV1_END_SUB, remote.ev1EndSub)
+            .putLong(KEY_REMOTE_EV1_END_EPOCH_MS, remote.ev1EndEpochMs)
             .putString(KEY_REMOTE_EV2_LABEL_ZH, remote.ev2LabelZh)
             .putString(KEY_REMOTE_EV2_LABEL_EN, remote.ev2LabelEn)
             .putString(KEY_REMOTE_EV2_SUB, remote.ev2Sub)
@@ -449,6 +543,14 @@ object WidgetPrefs {
         }
         val nextEv1Sub = if (!cfg.ev1TextCustomized) remote.ev1Sub else cfg.ev1Sub
 
+        val nextEv1EndEpoch = if (!cfg.ev1EndTimeCustomized) remote.ev1EndEpochMs else cfg.ev1EndEpochMs
+        val nextEv1EndLabel = if (!cfg.ev1TextCustomized) {
+            if (cfg.appLang == AppLang.ZH) remote.ev1EndLabelZh else remote.ev1EndLabelEn
+        } else {
+            cfg.ev1EndLabel
+        }
+        val nextEv1EndSub = if (!cfg.ev1TextCustomized) remote.ev1EndSub else cfg.ev1EndSub
+
         val nextEv2Epoch = if (!cfg.ev2TimeCustomized) remote.ev2EpochMs else cfg.ev2EpochMs
         val nextEv2Label = if (!cfg.ev2TextCustomized) {
             if (cfg.appLang == AppLang.ZH) remote.ev2LabelZh else remote.ev2LabelEn
@@ -461,6 +563,9 @@ object WidgetPrefs {
             ev1Label = nextEv1Label,
             ev1Sub = nextEv1Sub,
             ev1EpochMs = nextEv1Epoch,
+            ev1EndLabel = nextEv1EndLabel,
+            ev1EndSub = nextEv1EndSub,
+            ev1EndEpochMs = nextEv1EndEpoch,
             ev2Label = nextEv2Label,
             ev2Sub = nextEv2Sub,
             ev2EpochMs = nextEv2Epoch
@@ -485,6 +590,13 @@ object WidgetPrefs {
             },
             ev1Sub = if (useRemote) remote.ev1Sub else BUILTIN_EV1_SUB,
             ev1EpochMs = if (useRemote) remote.ev1EpochMs else defaultEv1Ms(),
+            ev1EndLabel = if (useRemote) {
+                if (cfg.appLang == AppLang.ZH) remote.ev1EndLabelZh else remote.ev1EndLabelEn
+            } else {
+                if (cfg.appLang == AppLang.ZH) BUILTIN_EV1_END_LABEL_ZH else BUILTIN_EV1_END_LABEL_EN
+            },
+            ev1EndSub = if (useRemote) remote.ev1EndSub else BUILTIN_EV1_END_SUB,
+            ev1EndEpochMs = if (useRemote) remote.ev1EndEpochMs else defaultEv1EndMs(),
             ev2Label = if (useRemote) {
                 if (cfg.appLang == AppLang.ZH) remote.ev2LabelZh else remote.ev2LabelEn
             } else {
@@ -493,6 +605,7 @@ object WidgetPrefs {
             ev2Sub = if (useRemote) remote.ev2Sub else BUILTIN_EV2_SUB,
             ev2EpochMs = if (useRemote) remote.ev2EpochMs else defaultEv2Ms(),
             ev1TimeCustomized = false,
+            ev1EndTimeCustomized = false,
             ev2TimeCustomized = false,
             ev1TextCustomized = false,
             ev2TextCustomized = false
