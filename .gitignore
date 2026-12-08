@@ -1,8 +1,10 @@
 *.iml
 .gradle/
+.kotlin/
 local.properties
 .idea/
 .DS_Store
+Icon?
 build/
 app/build/
 captures/
@@ -11,3 +13,5 @@ captures/
 *.aab
 *.jks
 *.keystore
+*.log
+*.orig

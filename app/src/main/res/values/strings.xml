@@ -1,8 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">恶意不息倒计时</string>
-    <string name="widget_name_4x2">恶意不息 · 4×2 黄金双联</string>
-    <string name="widget_name_4x3">恶意不息 · 4×3 祭坛长画</string>
-    <string name="widget_name_4x1">恶意不息 · 4×1 纤细铭条</string>
-    <string name="widget_name_2x2">恶意不息 · 2×2 圣徽方砖</string>
+    <string name="app_name">NRFW Countdown</string>
+    <string name="widget_name_4x2">NRFW · 4×2 Dual Altar</string>
+    <string name="widget_name_4x3">NRFW · 4×3 Relic Poster</string>
+    <string name="widget_name_4x1">NRFW · 4×1 Slim Strip</string>
+    <string name="widget_name_2x2">NRFW · 2×2 Emblem Tile</string>
+
+    <string name="masthead_sub">Countdown Widget Workshop</string>
+    <string name="btn_lang_switch">EN</string>
+    <string name="btn_pin">Pin</string>
+
+    <string name="sec_visual">Relic &amp; Layout</string>
+    <string name="art_sculpted_title">Sculpted</string>
+    <string name="art_sculpted_sub">Gilded Vortex</string>
+    <string name="art_crimson_title">Crimson</string>
+    <string name="art_crimson_sub">Painted Scroll</string>
+    <string name="art_cathedral_title">Cathedral</string>
+    <string name="art_cathedral_sub">Floating Glass</string>
+    <string name="art_manuscript_title">Manuscript</string>
+    <string name="art_manuscript_sub">Gilded Tome</string>
+    <string name="label_core_emblem">Core Emblem</string>
+    <string name="hint_header_style">Header Wordmark</string>
+    <string name="sw_2x2_minimal">Hide header on 2×2 for larger digits</string>
+
+    <string name="sec_typo">Typography &amp; Foil</string>
+    <string name="hint_num_font">Numeral Font</string>
+    <string name="colon_colon">Colon :</string>
+    <string name="colon_ruby">Ruby ·</string>
+    <string name="colon_han">Units</string>
+    <string name="sw_gold_foil">Enable forged gold foil grain</string>
+
+    <string name="sec_targets">Fate Milestones</string>
+    <string name="milestone_beta">Open Beta</string>
+    <string name="milestone_release">Full Release</string>
+    <string name="hint_title_primary">Title</string>
+    <string name="hint_title_sub">Subtitle</string>
+
+    <string name="btn_apply">Apply &amp; Refresh All Widgets</string>
+    <string name="toast_saved">Saved and refreshed all home widgets</string>
+    <string name="toast_pin_unsupported">Launcher does not support pinning; add the NRFW widget from your home screen</string>
 </resources>

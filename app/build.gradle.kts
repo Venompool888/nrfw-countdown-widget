@@ -11,13 +11,34 @@ android {
         applicationId = "com.nrfw.countdownwidget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "1.1.0"
+    }
+
+    signingConfigs {
+        val keystorePath = providers.environmentVariable("NRFW_KEYSTORE_PATH").orNull
+        val storePassword = providers.environmentVariable("NRFW_KEYSTORE_PASSWORD").orNull
+        val keyAliasValue = providers.environmentVariable("NRFW_KEY_ALIAS").orNull
+        val keyPasswordValue = providers.environmentVariable("NRFW_KEY_PASSWORD").orNull
+        if (listOf(keystorePath, storePassword, keyAliasValue, keyPasswordValue).all { !it.isNullOrBlank() }) {
+            create("release") {
+                storeFile = file(keystorePath!!)
+                this.storePassword = storePassword
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = false
+            }
+        }
     }
 
     buildTypes {
         release {
+            isDebuggable = false
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

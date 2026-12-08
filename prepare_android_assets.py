@@ -1,4 +1,8 @@
-"""Prepare mobile-optimized fonts, art PNGs, and launcher mipmaps for nrfw-widget-app."""
+"""Optional local asset-extraction helper for nrfw-widget-app.
+
+Optimized mobile fonts and art PNGs are already committed under app/src/main/assets/,
+so this script is not required to build the repository.
+"""
 from __future__ import annotations
 
 import shutil

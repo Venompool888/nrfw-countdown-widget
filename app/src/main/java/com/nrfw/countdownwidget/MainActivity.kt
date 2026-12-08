@@ -1,27 +1,53 @@
 package com.nrfw.countdownwidget
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.animation.OvershootInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.imageview.ShapeableImageView
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.shape.ShapeAppearanceModel
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
+import com.google.android.material.textfield.TextInputLayout
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -31,25 +57,83 @@ import java.util.TimeZone
 class MainActivity : AppCompatActivity() {
 
     private lateinit var cfg: WidgetConfig
-    private var previewSize: WidgetSize = WidgetSize.SIZE_4X2
+    private var previewSize: WidgetSize = WidgetSize.SIZE_4X1
 
-    private lateinit var imgMastheadIcon: ImageView
-    private lateinit var tvMastheadTitle: TextView
+    private var isMorphingLanguage = false
+    private var suppressTextWatcher = false
+    private var langAnimator: ValueAnimator? = null
+    private var previewAnimator: ValueAnimator? = null
+
+    private val easeOutCubic = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    private val blurOutInterpolator = PathInterpolator(0.4f, 0f, 0.2f, 1f)
+    private val blurInInterpolator = PathInterpolator(0.16f, 1f, 0.3f, 1f)
+    private val springOvershoot = OvershootInterpolator(1.35f)
+
+    private lateinit var contentContainer: View
+    private lateinit var stagePreview: View
+    private lateinit var panelVisual: View
+    private lateinit var panelTypo: View
+    private lateinit var panelTargets: View
+    private lateinit var bottomDock: View
+
+    private lateinit var imgBackdropWheel: ImageView
+    private lateinit var imgMastheadLogo: ImageView
+    private lateinit var tvMastheadSub: TextView
+    private lateinit var btnLang: TextView
+    private lateinit var btnPin: TextView
+    private lateinit var imgStageDividerTop: ImageView
+    private lateinit var imgStageDividerBot: ImageView
+    private lateinit var imgTargetsDivider: ImageView
     private lateinit var imgPreview: ImageView
-    private lateinit var artGroup: MaterialButtonToggleGroup
     private lateinit var sizeGroup: MaterialButtonToggleGroup
+
+    private lateinit var tvSecVisual: TextView
+    private lateinit var cardArtSculpted: View
+    private lateinit var cardArtCrimson: View
+    private lateinit var cardArtCathedral: View
+    private lateinit var cardArtManuscript: View
+    private lateinit var tvArtSculptedTitle: TextView
+    private lateinit var tvArtSculptedSub: TextView
+    private lateinit var tvArtCrimsonTitle: TextView
+    private lateinit var tvArtCrimsonSub: TextView
+    private lateinit var tvArtCathedralTitle: TextView
+    private lateinit var tvArtCathedralSub: TextView
+    private lateinit var tvArtManuscriptTitle: TextView
+    private lateinit var tvArtManuscriptSub: TextView
+    private lateinit var tvLabelCoreEmblem: TextView
+    private lateinit var containerEmblems: LinearLayout
+    private val emblemTiles = mutableMapOf<String, Pair<ShapeableImageView, TextView>>()
+
+    private lateinit var tilHeader: TextInputLayout
     private lateinit var actvHeader: MaterialAutoCompleteTextView
     private lateinit var sw2x2Minimal: MaterialSwitch
-    private lateinit var actvIcon: MaterialAutoCompleteTextView
+    private lateinit var tvSecTypo: TextView
+    private lateinit var tilFont: TextInputLayout
     private lateinit var actvFont: MaterialAutoCompleteTextView
     private lateinit var colonGroup: MaterialButtonToggleGroup
+    private lateinit var btnColonColon: TextView
+    private lateinit var btnColonRuby: TextView
+    private lateinit var btnColonHan: TextView
     private lateinit var swGold: MaterialSwitch
+
+    private lateinit var tvSecTargets: TextView
+    private lateinit var tvMilestoneBeta: TextView
+    private lateinit var tilEv1Title: TextInputLayout
     private lateinit var etEv1Title: EditText
+    private lateinit var tilEv1Sub: TextInputLayout
     private lateinit var etEv1Sub: EditText
-    private lateinit var btnEv1Time: Button
+    private lateinit var btnEv1Time: View
+    private lateinit var tvEv1Time: TextView
+    private lateinit var tvEv1Remaining: TextView
+    private lateinit var tvMilestoneRelease: TextView
+    private lateinit var tilEv2Title: TextInputLayout
     private lateinit var etEv2Title: EditText
+    private lateinit var tilEv2Sub: TextInputLayout
     private lateinit var etEv2Sub: EditText
-    private lateinit var btnEv2Time: Button
+    private lateinit var btnEv2Time: View
+    private lateinit var tvEv2Time: TextView
+    private lateinit var tvEv2Remaining: TextView
+    private lateinit var btnApply: Button
 
     private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
     private val utcFmt = SimpleDateFormat("MM-dd HH:mm 'UTC'", Locale.US).apply {
@@ -61,101 +145,523 @@ class MainActivity : AppCompatActivity() {
         return "${dateFmt.format(date)} · ${utcFmt.format(date)}"
     }
 
+    private fun formatRemainingSummary(epochMs: Long): String {
+        val diff = epochMs - System.currentTimeMillis()
+        if (diff <= 0L) return if (cfg.appLang == AppLang.ZH) "已到来" else "Live"
+        val totalMin = diff / 60_000L
+        val days = totalMin / (24 * 60)
+        val hours = (totalMin % (24 * 60)) / 60
+        return if (cfg.appLang == AppLang.ZH) {
+            if (days > 0) "剩余 ${days} 天 ${hours} 小时" else "剩余 ${hours} 小时"
+        } else {
+            if (days > 0) "${days}d ${hours}h left" else "${hours}h left"
+        }
+    }
+
+    private fun dp(value: Int): Int = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP,
+        value.toFloat(),
+        resources.displayMetrics
+    ).toInt()
+
+    private fun localizedContext(lang: AppLang): Context {
+        val conf = Configuration(resources.configuration).apply {
+            setLocale(Locale.forLanguageTag(lang.tag))
+        }
+        return createConfigurationContext(conf)
+    }
+
+    private fun applyBlur(view: View, radiusPx: Float) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (radiusPx > 0.25f) {
+                view.setRenderEffect(
+                    RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
+                )
+            } else {
+                view.setRenderEffect(null)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
 
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
+
+        val root = findViewById<View>(R.id.root_container)
+        val topScrim = findViewById<View>(R.id.top_scrim)
         val scrollRoot = findViewById<View>(R.id.scroll_root)
-        ViewCompat.setOnApplyWindowInsetsListener(scrollRoot) { v, windowInsets ->
+        bottomDock = findViewById(R.id.bottom_dock)
+        val scrollInitLeft = scrollRoot.paddingLeft
+        val scrollInitTop = scrollRoot.paddingTop
+        val scrollInitRight = scrollRoot.paddingRight
+        val scrollInitBottom = scrollRoot.paddingBottom
+        val dockInitLeft = bottomDock.paddingLeft
+        val dockInitTop = bottomDock.paddingTop
+        val dockInitRight = bottomDock.paddingRight
+        val dockInitBottom = bottomDock.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
             val safeInsets = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             val imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
-            v.setPadding(
-                safeInsets.left,
-                safeInsets.top,
-                safeInsets.right,
-                maxOf(safeInsets.bottom, imeInsets.bottom)
+            topScrim.layoutParams = topScrim.layoutParams.apply {
+                height = safeInsets.top + dp(18)
+            }
+            scrollRoot.setPadding(
+                scrollInitLeft + safeInsets.left,
+                scrollInitTop + safeInsets.top,
+                scrollInitRight + safeInsets.right,
+                scrollInitBottom
+            )
+            bottomDock.setPadding(
+                dockInitLeft + safeInsets.left,
+                dockInitTop,
+                dockInitRight + safeInsets.right,
+                dockInitBottom + maxOf(safeInsets.bottom, imeInsets.bottom)
             )
             windowInsets
         }
-        ViewCompat.requestApplyInsets(scrollRoot)
+        ViewCompat.requestApplyInsets(root)
 
         cfg = WidgetPrefs.load(this)
+        val appLocales = AppCompatDelegate.getApplicationLocales()
+        if (!appLocales.isEmpty) {
+            val delegateLang = AppLang.fromTag(appLocales.toLanguageTags())
+            if (delegateLang != null && delegateLang != cfg.appLang) {
+                cfg = cfg.copy(appLang = delegateLang)
+                WidgetPrefs.save(this, cfg)
+            }
+        }
+
+        previewSize = detectDefaultPreviewSize()
         bindViews()
-        bindMasthead()
+        bindNrfwAtmosphere()
         populateControls()
-        refreshPreviewAndWidgets(saveFirst = false)
+        applyLanguageInPlace(cfg.appLang)
+        refreshPreviewAndWidgets(saveFirst = false, animatePreview = false)
+        if (savedInstanceState == null) {
+            playEntranceMotion()
+        }
+    }
+
+    override fun onDestroy() {
+        langAnimator?.cancel()
+        previewAnimator?.cancel()
+        super.onDestroy()
+    }
+
+    private fun detectDefaultPreviewSize(): WidgetSize {
+        val mgr = AppWidgetManager.getInstance(this)
+        val has4x2 = mgr.getAppWidgetIds(ComponentName(this, NrfwWidget4x2Provider::class.java)).isNotEmpty()
+        val has4x3 = mgr.getAppWidgetIds(ComponentName(this, NrfwWidget4x3Provider::class.java)).isNotEmpty()
+        val has4x1 = mgr.getAppWidgetIds(ComponentName(this, NrfwWidget4x1Provider::class.java)).isNotEmpty()
+        val has2x2 = mgr.getAppWidgetIds(ComponentName(this, NrfwWidget2x2Provider::class.java)).isNotEmpty()
+        return when {
+            has4x1 -> WidgetSize.SIZE_4X1
+            has4x2 -> WidgetSize.SIZE_4X2
+            has2x2 -> WidgetSize.SIZE_2X2
+            has4x3 -> WidgetSize.SIZE_4X3
+            else -> WidgetSize.SIZE_4X1
+        }
     }
 
     private fun bindViews() {
-        imgMastheadIcon = findViewById(R.id.img_masthead_icon)
-        tvMastheadTitle = findViewById(R.id.tv_masthead_title)
+        contentContainer = findViewById(R.id.content_container)
+        stagePreview = findViewById(R.id.stage_preview)
+        panelVisual = findViewById(R.id.panel_visual)
+        panelTypo = findViewById(R.id.panel_typo)
+        panelTargets = findViewById(R.id.panel_targets)
+
+        imgBackdropWheel = findViewById(R.id.img_backdrop_wheel)
+        imgMastheadLogo = findViewById(R.id.img_masthead_logo)
+        tvMastheadSub = findViewById(R.id.tv_masthead_sub)
+        btnLang = findViewById(R.id.btn_lang)
+        btnPin = findViewById(R.id.btn_pin)
+        imgStageDividerTop = findViewById(R.id.img_stage_divider_top)
+        imgStageDividerBot = findViewById(R.id.img_stage_divider_bot)
+        imgTargetsDivider = findViewById(R.id.img_targets_divider)
         imgPreview = findViewById(R.id.img_preview)
-        artGroup = findViewById(R.id.toggle_art)
         sizeGroup = findViewById(R.id.toggle_size)
+
+        tvSecVisual = findViewById(R.id.tv_sec_visual)
+        cardArtSculpted = findViewById(R.id.card_art_sculpted)
+        cardArtCrimson = findViewById(R.id.card_art_crimson)
+        cardArtCathedral = findViewById(R.id.card_art_cathedral)
+        cardArtManuscript = findViewById(R.id.card_art_manuscript)
+        tvArtSculptedTitle = findViewById(R.id.tv_art_sculpted_title)
+        tvArtSculptedSub = findViewById(R.id.tv_art_sculpted_sub)
+        tvArtCrimsonTitle = findViewById(R.id.tv_art_crimson_title)
+        tvArtCrimsonSub = findViewById(R.id.tv_art_crimson_sub)
+        tvArtCathedralTitle = findViewById(R.id.tv_art_cathedral_title)
+        tvArtCathedralSub = findViewById(R.id.tv_art_cathedral_sub)
+        tvArtManuscriptTitle = findViewById(R.id.tv_art_manuscript_title)
+        tvArtManuscriptSub = findViewById(R.id.tv_art_manuscript_sub)
+        tvLabelCoreEmblem = findViewById(R.id.tv_label_core_emblem)
+        containerEmblems = findViewById(R.id.container_emblems)
+
+        tilHeader = findViewById(R.id.til_header)
         actvHeader = findViewById(R.id.actv_header)
         sw2x2Minimal = findViewById(R.id.sw_2x2_minimal)
-        actvIcon = findViewById(R.id.actv_icon)
+        tvSecTypo = findViewById(R.id.tv_sec_typo)
+        tilFont = findViewById(R.id.til_font)
         actvFont = findViewById(R.id.actv_font)
         colonGroup = findViewById(R.id.toggle_colon)
+        btnColonColon = findViewById(R.id.btn_colon_colon)
+        btnColonRuby = findViewById(R.id.btn_colon_ruby)
+        btnColonHan = findViewById(R.id.btn_colon_han)
         swGold = findViewById(R.id.sw_gold)
+
+        tvSecTargets = findViewById(R.id.tv_sec_targets)
+        tvMilestoneBeta = findViewById(R.id.tv_milestone_beta)
+        tilEv1Title = findViewById(R.id.til_ev1_title)
         etEv1Title = findViewById(R.id.et_ev1_title)
+        tilEv1Sub = findViewById(R.id.til_ev1_sub)
         etEv1Sub = findViewById(R.id.et_ev1_sub)
         btnEv1Time = findViewById(R.id.btn_ev1_time)
+        tvEv1Time = findViewById(R.id.tv_ev1_time)
+        tvEv1Remaining = findViewById(R.id.tv_ev1_remaining)
+        tvMilestoneRelease = findViewById(R.id.tv_milestone_release)
+        tilEv2Title = findViewById(R.id.til_ev2_title)
         etEv2Title = findViewById(R.id.et_ev2_title)
+        tilEv2Sub = findViewById(R.id.til_ev2_sub)
         etEv2Sub = findViewById(R.id.et_ev2_sub)
         btnEv2Time = findViewById(R.id.btn_ev2_time)
+        tvEv2Time = findViewById(R.id.tv_ev2_time)
+        tvEv2Remaining = findViewById(R.id.tv_ev2_remaining)
+        btnApply = findViewById(R.id.btn_apply)
 
-        findViewById<Button>(R.id.btn_apply).setOnClickListener {
-            refreshPreviewAndWidgets(saveFirst = true)
-            Toast.makeText(this, "已保存并刷新全部桌面小组件", Toast.LENGTH_SHORT).show()
+        btnApply.setOnClickListener {
+            refreshPreviewAndWidgets(saveFirst = true, animatePreview = false)
+            if (ValueAnimator.areAnimatorsEnabled()) {
+                stagePreview.animate().cancel()
+                stagePreview.animate()
+                    .scaleX(0.985f)
+                    .scaleY(0.985f)
+                    .setDuration(100L)
+                    .setInterpolator(blurOutInterpolator)
+                    .withEndAction {
+                        stagePreview.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(140L)
+                            .setInterpolator(springOvershoot)
+                            .start()
+                    }
+                    .start()
+            }
+            Toast.makeText(this, localizedContext(cfg.appLang).getString(R.string.toast_saved), Toast.LENGTH_SHORT).show()
         }
 
-        findViewById<Button>(R.id.btn_pin).setOnClickListener {
-            refreshPreviewAndWidgets(saveFirst = true)
+        btnLang.setOnClickListener {
+            toggleAppLanguage()
+        }
+
+        btnPin.setOnClickListener {
+            refreshPreviewAndWidgets(saveFirst = true, animatePreview = false)
             pinCurrentWidgetToLauncher()
+        }
+
+        listOf(
+            btnApply,
+            btnLang,
+            btnPin,
+            btnEv1Time,
+            btnEv2Time,
+            cardArtSculpted,
+            cardArtCrimson,
+            cardArtCathedral,
+            cardArtManuscript
+        ).forEach { attachPressSpring(it) }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachPressSpring(view: View) {
+        view.setOnTouchListener { v, event ->
+            if (!ValueAnimator.areAnimatorsEnabled()) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.animate().cancel()
+                    v.animate()
+                        .scaleX(0.965f)
+                        .scaleY(0.965f)
+                        .setDuration(90L)
+                        .setInterpolator(blurOutInterpolator)
+                        .start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().cancel()
+                    v.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(180L)
+                        .setInterpolator(springOvershoot)
+                        .start()
+                }
+            }
+            false
         }
     }
 
-    private fun bindMasthead() {
+    private fun playEntranceMotion() {
+        if (!ValueAnimator.areAnimatorsEnabled()) return
+        val targets = listOf(stagePreview, panelVisual, panelTypo, panelTargets, bottomDock)
+        val offsetPx = dp(14).toFloat()
+        targets.forEachIndexed { idx, v ->
+            v.alpha = 0f
+            v.translationY = offsetPx
+            v.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(idx * 45L)
+                .setDuration(280L)
+                .setInterpolator(easeOutCubic)
+                .start()
+        }
+    }
+
+    private fun toggleAppLanguage() {
+        if (isMorphingLanguage) return
+
+        val nextLang = if (cfg.appLang == AppLang.ZH) AppLang.EN else AppLang.ZH
+        val nextEv1 = when {
+            nextLang == AppLang.ZH && cfg.ev1Label == "Open Beta" -> "公测更新"
+            nextLang == AppLang.EN && cfg.ev1Label == "公测更新" -> "Open Beta"
+            else -> cfg.ev1Label
+        }
+        val nextEv2 = when {
+            nextLang == AppLang.ZH && cfg.ev2Label == "Version 1.0" -> "正式版 1.0"
+            nextLang == AppLang.EN && cfg.ev2Label == "正式版 1.0" -> "Version 1.0"
+            else -> cfg.ev2Label
+        }
+
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            cfg = cfg.copy(appLang = nextLang, ev1Label = nextEv1, ev2Label = nextEv2)
+            WidgetPrefs.save(this, cfg)
+            applyLanguageInPlace(nextLang)
+            BaseNrfwWidgetProvider.updateAllWidgets(this)
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(nextLang.tag))
+            return
+        }
+
+        isMorphingLanguage = true
+        langAnimator?.cancel()
+
+        imgBackdropWheel.animate()
+            .rotationBy(18f)
+            .setDuration(420L)
+            .setInterpolator(easeOutCubic)
+            .start()
+
+        var phase1Cancelled = false
+        val phase1 = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 170L
+            interpolator = blurOutInterpolator
+            addUpdateListener { anim ->
+                val t = anim.animatedValue as Float
+                applyBlur(contentContainer, 20f * t)
+                contentContainer.alpha = 1f - 0.72f * t
+                val s = 1f - 0.018f * t
+                contentContainer.scaleX = s
+                contentContainer.scaleY = s
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) {
+                    phase1Cancelled = true
+                    resetMorphState()
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (phase1Cancelled || isDestroyed) return
+
+                    cfg = cfg.copy(appLang = nextLang, ev1Label = nextEv1, ev2Label = nextEv2)
+                    WidgetPrefs.save(this@MainActivity, cfg)
+                    applyLanguageInPlace(nextLang)
+                    BaseNrfwWidgetProvider.updateAllWidgets(this@MainActivity)
+                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(nextLang.tag))
+
+                    val phase2 = ValueAnimator.ofFloat(1f, 0f).apply {
+                        duration = 250L
+                        interpolator = blurInInterpolator
+                        addUpdateListener { anim ->
+                            val t = anim.animatedValue as Float
+                            applyBlur(contentContainer, 20f * t)
+                            contentContainer.alpha = 1f - 0.72f * t
+                            val s = 1f - 0.018f * t
+                            contentContainer.scaleX = s
+                            contentContainer.scaleY = s
+                        }
+                        addListener(object : AnimatorListenerAdapter() {
+                            override fun onAnimationCancel(animation: Animator) {
+                                resetMorphState()
+                            }
+
+                            override fun onAnimationEnd(animation: Animator) {
+                                resetMorphState()
+                            }
+                        })
+                    }
+                    langAnimator = phase2
+                    phase2.start()
+                }
+            })
+        }
+        langAnimator = phase1
+        phase1.start()
+    }
+
+    private fun resetMorphState() {
+        applyBlur(contentContainer, 0f)
+        contentContainer.alpha = 1f
+        contentContainer.scaleX = 1f
+        contentContainer.scaleY = 1f
+        isMorphingLanguage = false
+    }
+
+    private fun applyLanguageInPlace(lang: AppLang) {
+        val ctx = localizedContext(lang)
+
+        tvMastheadSub.text = ctx.getString(R.string.masthead_sub)
+        btnLang.text = ctx.getString(R.string.btn_lang_switch)
+        btnPin.text = ctx.getString(R.string.btn_pin)
+
+        tvSecVisual.text = ctx.getString(R.string.sec_visual)
+        tvArtSculptedTitle.text = ctx.getString(R.string.art_sculpted_title)
+        tvArtSculptedSub.text = ctx.getString(R.string.art_sculpted_sub)
+        tvArtCrimsonTitle.text = ctx.getString(R.string.art_crimson_title)
+        tvArtCrimsonSub.text = ctx.getString(R.string.art_crimson_sub)
+        tvArtCathedralTitle.text = ctx.getString(R.string.art_cathedral_title)
+        tvArtCathedralSub.text = ctx.getString(R.string.art_cathedral_sub)
+        tvArtManuscriptTitle.text = ctx.getString(R.string.art_manuscript_title)
+        tvArtManuscriptSub.text = ctx.getString(R.string.art_manuscript_sub)
+        tvLabelCoreEmblem.text = ctx.getString(R.string.label_core_emblem)
+
+        tilHeader.hint = ctx.getString(R.string.hint_header_style)
+        sw2x2Minimal.text = ctx.getString(R.string.sw_2x2_minimal)
+
+        tvSecTypo.text = ctx.getString(R.string.sec_typo)
+        tilFont.hint = ctx.getString(R.string.hint_num_font)
+        btnColonColon.text = ctx.getString(R.string.colon_colon)
+        btnColonRuby.text = ctx.getString(R.string.colon_ruby)
+        btnColonHan.text = ctx.getString(R.string.colon_han)
+        swGold.text = ctx.getString(R.string.sw_gold_foil)
+
+        tvSecTargets.text = ctx.getString(R.string.sec_targets)
+        tvMilestoneBeta.text = ctx.getString(R.string.milestone_beta)
+        tilEv1Title.hint = ctx.getString(R.string.hint_title_primary)
+        tilEv1Sub.hint = ctx.getString(R.string.hint_title_sub)
+        tvMilestoneRelease.text = ctx.getString(R.string.milestone_release)
+        tilEv2Title.hint = ctx.getString(R.string.hint_title_primary)
+        tilEv2Sub.hint = ctx.getString(R.string.hint_title_sub)
+
+        btnApply.text = ctx.getString(R.string.btn_apply)
+
+        bindMastheadBranding(lang)
+
+        for ((file, pair) in emblemTiles) {
+            pair.second.text = WidgetPrefs.iconShortLabel(file, lang)
+        }
+
+        setupDropdown(
+            actvHeader,
+            HeaderStyle.entries.map { it.displayLabel(lang) },
+            HeaderStyle.entries.indexOf(cfg.headerStyle).coerceAtLeast(0)
+        ) { pos ->
+            cfg = cfg.copy(headerStyle = HeaderStyle.entries[pos])
+            refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
+        }
+
+        val fontIdx = WidgetPrefs.FONT_CHOICES.indexOfFirst { it.first == cfg.numFont }.coerceAtLeast(0)
+        setupDropdown(
+            actvFont,
+            WidgetPrefs.FONT_CHOICES.map { WidgetPrefs.fontDisplayLabel(it.first, lang) },
+            fontIdx
+        ) { pos ->
+            cfg = cfg.copy(numFont = WidgetPrefs.FONT_CHOICES[pos].first)
+            refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
+        }
+
+        suppressTextWatcher = true
+        etEv1Title.setText(cfg.ev1Label)
+        etEv1Sub.setText(cfg.ev1Sub)
+        etEv2Title.setText(cfg.ev2Label)
+        etEv2Sub.setText(cfg.ev2Sub)
+        suppressTextWatcher = false
+
+        updateTimeReadouts()
+        imgPreview.setImageBitmap(WidgetArtworkRenderer.render(this, cfg, previewSize))
+    }
+
+    private fun loadArtAsset(target: ImageView, filename: String, tintHex: String? = null) {
         runCatching {
-            assets.open("art/app_icon_many_hands.png").use { stream ->
-                imgMastheadIcon.setImageBitmap(BitmapFactory.decodeStream(stream))
+            assets.open("art/$filename").use { stream ->
+                target.setImageBitmap(BitmapFactory.decodeStream(stream))
+            }
+            if (tintHex != null) {
+                target.colorFilter = PorterDuffColorFilter(Color.parseColor(tintHex), PorterDuff.Mode.SRC_IN)
+            } else {
+                target.clearColorFilter()
             }
         }
+    }
+
+    private fun bindMastheadBranding(lang: AppLang) {
+        if (lang == AppLang.ZH) {
+            loadArtAsset(imgMastheadLogo, "logo_cn_wide.png")
+            imgMastheadLogo.layoutParams = imgMastheadLogo.layoutParams.apply { height = dp(32) }
+        } else {
+            loadArtAsset(imgMastheadLogo, "logo_en_compact.png")
+            imgMastheadLogo.layoutParams = imgMastheadLogo.layoutParams.apply { height = dp(38) }
+        }
+
         runCatching {
-            tvMastheadTitle.typeface = Typeface.createFromAsset(assets, "fonts/NotoSerifSC-Bold.otf")
+            val headingTf = Typeface.createFromAsset(
+                assets,
+                if (lang == AppLang.ZH) "fonts/NotoSerifSC-Bold.otf" else "fonts/MarcellusSC-Regular.otf"
+            )
+            tvSecVisual.typeface = headingTf
+            tvSecTypo.typeface = headingTf
+            tvSecTargets.typeface = headingTf
+            btnApply.typeface = headingTf
+        }
+    }
+
+    private fun bindNrfwAtmosphere() {
+        loadArtAsset(imgBackdropWheel, "uiMainMenuWheel.png", "#D9B26A")
+        loadArtAsset(imgStageDividerTop, "uiWickedDivider.png", "#D9B26A")
+        loadArtAsset(imgStageDividerBot, "uiWickedDivider.png", "#D9B26A")
+        loadArtAsset(imgTargetsDivider, "uiWickedDivider.png", "#D9B26A")
+        bindMastheadBranding(cfg.appLang)
+
+        runCatching {
+            val marcellus = Typeface.createFromAsset(assets, "fonts/MarcellusSC-Regular.otf")
+            tvEv1Remaining.typeface = marcellus
+            tvEv2Remaining.typeface = marcellus
         }
     }
 
     private fun populateControls() {
-        // Art direction toggle
-        val artBtnId = when (cfg.artStyle) {
-            ArtStyle.SCULPTED -> R.id.btn_art_sculpted
-            ArtStyle.CRIMSON -> R.id.btn_art_crimson
-            ArtStyle.CATHEDRAL -> R.id.btn_art_cathedral
-            ArtStyle.MANUSCRIPT -> R.id.btn_art_manuscript
-        }
-        artGroup.check(artBtnId)
-        artGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            val next = when (checkedId) {
-                R.id.btn_art_crimson -> ArtStyle.CRIMSON
-                R.id.btn_art_cathedral -> ArtStyle.CATHEDRAL
-                R.id.btn_art_manuscript -> ArtStyle.MANUSCRIPT
-                else -> ArtStyle.SCULPTED
-            }
-            cfg = cfg.copy(artStyle = next)
-            refreshPreviewAndWidgets(saveFirst = true)
-        }
+        updateArtCardSelection(cfg.artStyle)
+        cardArtSculpted.setOnClickListener { selectArtStyle(ArtStyle.SCULPTED) }
+        cardArtCrimson.setOnClickListener { selectArtStyle(ArtStyle.CRIMSON) }
+        cardArtCathedral.setOnClickListener { selectArtStyle(ArtStyle.CATHEDRAL) }
+        cardArtManuscript.setOnClickListener { selectArtStyle(ArtStyle.MANUSCRIPT) }
 
-        // Size preview toggle
-        sizeGroup.check(R.id.btn_sz_4x2)
+        buildEmblemTray()
+
+        val sizeBtnId = when (previewSize) {
+            WidgetSize.SIZE_4X1 -> R.id.btn_sz_4x1
+            WidgetSize.SIZE_4X3 -> R.id.btn_sz_4x3
+            WidgetSize.SIZE_2X2 -> R.id.btn_sz_2x2
+            WidgetSize.SIZE_4X2 -> R.id.btn_sz_4x2
+        }
+        sizeGroup.check(sizeBtnId)
         sizeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
             previewSize = when (checkedId) {
@@ -164,34 +670,13 @@ class MainActivity : AppCompatActivity() {
                 R.id.btn_sz_2x2 -> WidgetSize.SIZE_2X2
                 else -> WidgetSize.SIZE_4X2
             }
-            refreshPreviewAndWidgets(saveFirst = false)
-        }
-
-        setupDropdown(
-            actvHeader,
-            HeaderStyle.entries.map { it.label },
-            HeaderStyle.entries.indexOf(cfg.headerStyle).coerceAtLeast(0)
-        ) { pos ->
-            cfg = cfg.copy(headerStyle = HeaderStyle.entries[pos])
-            refreshPreviewAndWidgets(saveFirst = true)
+            refreshPreviewAndWidgets(saveFirst = false, animatePreview = true)
         }
 
         sw2x2Minimal.isChecked = cfg.compact2x2Minimal
         sw2x2Minimal.setOnCheckedChangeListener { _, checked ->
             cfg = cfg.copy(compact2x2Minimal = checked)
-            refreshPreviewAndWidgets(saveFirst = true)
-        }
-
-        val iconIdx = WidgetPrefs.ICON_CHOICES.indexOfFirst { it.first == cfg.iconFile }.coerceAtLeast(0)
-        setupDropdown(actvIcon, WidgetPrefs.ICON_CHOICES.map { it.second }, iconIdx) { pos ->
-            cfg = cfg.copy(iconFile = WidgetPrefs.ICON_CHOICES[pos].first)
-            refreshPreviewAndWidgets(saveFirst = true)
-        }
-
-        val fontIdx = WidgetPrefs.FONT_CHOICES.indexOfFirst { it.first == cfg.numFont }.coerceAtLeast(0)
-        setupDropdown(actvFont, WidgetPrefs.FONT_CHOICES.map { it.second }, fontIdx) { pos ->
-            cfg = cfg.copy(numFont = WidgetPrefs.FONT_CHOICES[pos].first)
-            refreshPreviewAndWidgets(saveFirst = true)
+            refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
         }
 
         val colonBtnId = when (cfg.colonStyle) {
@@ -208,34 +693,28 @@ class MainActivity : AppCompatActivity() {
                 else -> ColonStyle.COLON
             }
             cfg = cfg.copy(colonStyle = next)
-            refreshPreviewAndWidgets(saveFirst = true)
+            refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
         }
 
         swGold.isChecked = cfg.goldTexture
         swGold.setOnCheckedChangeListener { _, checked ->
             cfg = cfg.copy(goldTexture = checked)
-            refreshPreviewAndWidgets(saveFirst = true)
+            refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
         }
 
-        etEv1Title.setText(cfg.ev1Label)
-        etEv1Sub.setText(cfg.ev1Sub)
-        btnEv1Time.text = formatButtonTime(cfg.ev1EpochMs)
         btnEv1Time.setOnClickListener {
             pickDateTime(cfg.ev1EpochMs) { chosen ->
                 cfg = cfg.copy(ev1EpochMs = chosen)
-                btnEv1Time.text = formatButtonTime(chosen)
-                refreshPreviewAndWidgets(saveFirst = true)
+                updateTimeReadouts()
+                refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
             }
         }
 
-        etEv2Title.setText(cfg.ev2Label)
-        etEv2Sub.setText(cfg.ev2Sub)
-        btnEv2Time.text = formatButtonTime(cfg.ev2EpochMs)
         btnEv2Time.setOnClickListener {
             pickDateTime(cfg.ev2EpochMs) { chosen ->
                 cfg = cfg.copy(ev2EpochMs = chosen)
-                btnEv2Time.text = formatButtonTime(chosen)
-                refreshPreviewAndWidgets(saveFirst = true)
+                updateTimeReadouts()
+                refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
             }
         }
 
@@ -243,10 +722,13 @@ class MainActivity : AppCompatActivity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
+                if (suppressTextWatcher) return
+                val defEv1 = if (cfg.appLang == AppLang.ZH) "公测更新" else "Open Beta"
+                val defEv2 = if (cfg.appLang == AppLang.ZH) "正式版 1.0" else "Version 1.0"
                 cfg = cfg.copy(
-                    ev1Label = etEv1Title.text.toString().ifBlank { "公测更新" },
+                    ev1Label = etEv1Title.text.toString().ifBlank { defEv1 },
                     ev1Sub = etEv1Sub.text.toString(),
-                    ev2Label = etEv2Title.text.toString().ifBlank { "正式版 1.0" },
+                    ev2Label = etEv2Title.text.toString().ifBlank { defEv2 },
                     ev2Sub = etEv2Sub.text.toString()
                 )
                 WidgetPrefs.save(this@MainActivity, cfg)
@@ -257,6 +739,180 @@ class MainActivity : AppCompatActivity() {
         etEv1Sub.addTextChangedListener(watcher)
         etEv2Title.addTextChangedListener(watcher)
         etEv2Sub.addTextChangedListener(watcher)
+    }
+
+    private fun selectArtStyle(next: ArtStyle) {
+        if (cfg.artStyle == next) return
+        cfg = cfg.copy(artStyle = next)
+        updateArtCardSelection(next)
+
+        val selectedCard = when (next) {
+            ArtStyle.SCULPTED -> cardArtSculpted
+            ArtStyle.CRIMSON -> cardArtCrimson
+            ArtStyle.CATHEDRAL -> cardArtCathedral
+            ArtStyle.MANUSCRIPT -> cardArtManuscript
+        }
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            selectedCard.animate().cancel()
+            selectedCard.scaleX = 0.96f
+            selectedCard.scaleY = 0.96f
+            selectedCard.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(220L)
+                .setInterpolator(OvershootInterpolator(1.4f))
+                .start()
+
+            imgBackdropWheel.animate()
+                .rotationBy(10f)
+                .setDuration(360L)
+                .setInterpolator(easeOutCubic)
+                .start()
+        }
+
+        refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
+    }
+
+    private fun updateArtCardSelection(selected: ArtStyle) {
+        val pairs = listOf(
+            ArtStyle.SCULPTED to cardArtSculpted,
+            ArtStyle.CRIMSON to cardArtCrimson,
+            ArtStyle.CATHEDRAL to cardArtCathedral,
+            ArtStyle.MANUSCRIPT to cardArtManuscript
+        )
+        for ((style, view) in pairs) {
+            view.setBackgroundResource(
+                if (style == selected) R.drawable.bg_nrfw_art_card_selected
+                else R.drawable.bg_nrfw_art_card_unselected
+            )
+        }
+    }
+
+    private fun buildEmblemTray() {
+        containerEmblems.clipChildren = false
+        containerEmblems.clipToPadding = false
+        (containerEmblems.parent as? android.view.ViewGroup)?.clipChildren = false
+        containerEmblems.removeAllViews()
+        emblemTiles.clear()
+
+        val goldTintEmblems = setOf(
+            "uiLoadingImage.png",
+            "CerimWhispersMapIcon.png",
+            "uiPathOfTormentIcon.png"
+        )
+        val circleShape = ShapeAppearanceModel.builder()
+            .setAllCornerSizes(ShapeAppearanceModel.PILL)
+            .build()
+
+        WidgetPrefs.ICON_CHOICES.forEachIndexed { index, (file, fullLabel) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginEnd = if (index < WidgetPrefs.ICON_CHOICES.lastIndex) dp(6) else 0
+                }
+            }
+
+            val isTorment = file == "uiPathOfTormentIcon.png"
+            val medallion = ShapeableImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
+                shapeAppearanceModel = circleShape
+                setBackgroundColor(Color.parseColor("#0A090C"))
+                val pad = if (isTorment) dp(3) else dp(5)
+                setPadding(pad, pad, pad, pad)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = fullLabel
+                runCatching {
+                    assets.open("art/$file").use { setImageBitmap(BitmapFactory.decodeStream(it)) }
+                    if (isTorment) {
+                        val cm = ColorMatrix(
+                            floatArrayOf(
+                                2.15f, 0f, 0f, 0f, 0f,
+                                0f, 1.85f, 0f, 0f, 0f,
+                                0f, 0f, 1.25f, 0f, 0f,
+                                0f, 0f, 0f, 1f, 0f
+                            )
+                        )
+                        colorFilter = ColorMatrixColorFilter(cm)
+                    } else if (goldTintEmblems.contains(file)) {
+                        colorFilter = PorterDuffColorFilter(Color.parseColor("#ECC882"), PorterDuff.Mode.MULTIPLY)
+                    }
+                }
+            }
+
+            val label = TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dp(6)
+                }
+                text = WidgetPrefs.iconShortLabel(file, cfg.appLang)
+                textSize = 12f
+                maxLines = 1
+            }
+
+            item.addView(medallion)
+            item.addView(label)
+            item.setOnClickListener {
+                if (cfg.iconFile != file) {
+                    cfg = cfg.copy(iconFile = file)
+                    updateEmblemSelection(file, animate = true)
+                    refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
+                }
+            }
+
+            containerEmblems.addView(item)
+            emblemTiles[file] = medallion to label
+        }
+
+        updateEmblemSelection(cfg.iconFile, animate = false)
+    }
+
+    private fun updateEmblemSelection(selectedFile: String, animate: Boolean) {
+        val selectedStroke = android.content.res.ColorStateList.valueOf(Color.parseColor("#E5C075"))
+        val defaultStroke = android.content.res.ColorStateList.valueOf(Color.parseColor("#352B20"))
+        val selectedText = Color.parseColor("#FCE3A8")
+        val defaultText = Color.parseColor("#9E9282")
+        val animEnabled = animate && ValueAnimator.areAnimatorsEnabled()
+
+        for ((file, pair) in emblemTiles) {
+            val (img, tv) = pair
+            val active = file == selectedFile
+            img.strokeColor = if (active) selectedStroke else defaultStroke
+            img.strokeWidth = dp(if (active) 2 else 1).toFloat()
+            tv.setTextColor(if (active) selectedText else defaultText)
+
+            val targetScale = if (active) 1.07f else 0.94f
+            val targetAlpha = if (active) 1.0f else 0.78f
+            img.animate().cancel()
+            if (animEnabled) {
+                img.animate()
+                    .scaleX(targetScale)
+                    .scaleY(targetScale)
+                    .alpha(targetAlpha)
+                    .setDuration(190L)
+                    .setInterpolator(easeOutCubic)
+                    .start()
+            } else {
+                img.scaleX = targetScale
+                img.scaleY = targetScale
+                img.alpha = targetAlpha
+            }
+        }
+    }
+
+    private fun updateTimeReadouts() {
+        tvEv1Time.text = formatButtonTime(cfg.ev1EpochMs)
+        tvEv2Time.text = formatButtonTime(cfg.ev2EpochMs)
+        tvEv1Remaining.text = formatRemainingSummary(cfg.ev1EpochMs)
+        tvEv2Remaining.text = formatRemainingSummary(cfg.ev2EpochMs)
     }
 
     private fun setupDropdown(
@@ -298,11 +954,51 @@ class MainActivity : AppCompatActivity() {
         ).show()
     }
 
-    private fun refreshPreviewAndWidgets(saveFirst: Boolean) {
+    private fun refreshPreviewAndWidgets(saveFirst: Boolean, animatePreview: Boolean) {
         if (saveFirst) {
             WidgetPrefs.save(this, cfg)
         }
-        imgPreview.setImageBitmap(WidgetArtworkRenderer.render(this, cfg, previewSize))
+        val bmp = WidgetArtworkRenderer.render(this, cfg, previewSize)
+        previewAnimator?.cancel()
+        imgPreview.setImageBitmap(bmp)
+
+        if (animatePreview && ValueAnimator.areAnimatorsEnabled()) {
+            val anim = ValueAnimator.ofFloat(1f, 0f).apply {
+                duration = 230L
+                interpolator = easeOutCubic
+                addUpdateListener { va ->
+                    val t = va.animatedValue as Float
+                    applyBlur(imgPreview, 10f * t)
+                    imgPreview.alpha = 1f - 0.62f * t
+                    val s = 1f - 0.035f * t
+                    imgPreview.scaleX = s
+                    imgPreview.scaleY = s
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationCancel(animation: Animator) {
+                        applyBlur(imgPreview, 0f)
+                        imgPreview.alpha = 1f
+                        imgPreview.scaleX = 1f
+                        imgPreview.scaleY = 1f
+                    }
+
+                    override fun onAnimationEnd(animation: Animator) {
+                        applyBlur(imgPreview, 0f)
+                        imgPreview.alpha = 1f
+                        imgPreview.scaleX = 1f
+                        imgPreview.scaleY = 1f
+                    }
+                })
+            }
+            previewAnimator = anim
+            anim.start()
+        } else {
+            applyBlur(imgPreview, 0f)
+            imgPreview.alpha = 1f
+            imgPreview.scaleX = 1f
+            imgPreview.scaleY = 1f
+        }
+
         BaseNrfwWidgetProvider.updateAllWidgets(this)
         WidgetUpdateScheduler.ensureScheduled(this)
     }
@@ -310,7 +1006,11 @@ class MainActivity : AppCompatActivity() {
     private fun pinCurrentWidgetToLauncher() {
         val manager = AppWidgetManager.getInstance(this)
         if (!manager.isRequestPinAppWidgetSupported) {
-            Toast.makeText(this, "当前桌面不支持一键钉选，请长按桌面手动添加「恶意不息」小组件", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                localizedContext(cfg.appLang).getString(R.string.toast_pin_unsupported),
+                Toast.LENGTH_LONG
+            ).show()
             return
         }
         val cls = when (previewSize) {

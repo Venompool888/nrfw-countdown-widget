@@ -3,7 +3,14 @@ name: Build NRFW Countdown APK
 on:
   push:
     branches: [ main ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -25,14 +32,65 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Decode release keystore
+        env:
+          NRFW_KEYSTORE_BASE64: ${{ secrets.NRFW_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$NRFW_KEYSTORE_BASE64" ]; then
+            printf '%s' "$NRFW_KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/release.keystore"
+            echo "NRFW_KEYSTORE_PATH=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+            echo "HAS_RELEASE_KEY=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_RELEASE_KEY=false" >> "$GITHUB_ENV"
+          fi
 
-      - name: Prepare APK artifact
-        run: cp app/build/outputs/apk/debug/app-debug.apk NRFW-Countdown-Widget.apk
+      - name: Build Signed Release APK
+        if: env.HAS_RELEASE_KEY == 'true'
+        env:
+          NRFW_KEYSTORE_PASSWORD: ${{ secrets.NRFW_KEYSTORE_PASSWORD }}
+          NRFW_KEY_ALIAS: ${{ secrets.NRFW_KEY_ALIAS }}
+          NRFW_KEY_PASSWORD: ${{ secrets.NRFW_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release.keystore"
+
+      - name: Verify and stage Release APK
+        if: env.HAS_RELEASE_KEY == 'true'
+        run: |
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$bt/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          "$bt/aapt2" dump badging app/build/outputs/apk/release/app-release.apk | head -n 10
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            APK_NAME="NRFW-Countdown-Widget-${{ github.ref_name }}.apk"
+          else
+            APK_NAME="NRFW-Countdown-Widget-release.apk"
+          fi
+          cp app/build/outputs/apk/release/app-release.apk "$APK_NAME"
+          sha256sum "$APK_NAME" > SHA256SUMS.txt
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+
+      - name: Build Debug APK fallback (PRs / forks without signing secrets)
+        if: env.HAS_RELEASE_KEY != 'true'
+        run: |
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk NRFW-Countdown-Widget-debug.apk
+          echo "APK_NAME=NRFW-Countdown-Widget-debug.apk" >> "$GITHUB_ENV"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NRFW-Countdown-Widget-apk
-          path: NRFW-Countdown-Widget.apk
+          path: ${{ env.APK_NAME }}
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_RELEASE_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" "${{ env.APK_NAME }}" SHA256SUMS.txt --clobber
+          else
+            gh release create "${{ github.ref_name }}" "${{ env.APK_NAME }}" SHA256SUMS.txt --title "NRFW Countdown Widget ${{ github.ref_name }}" --generate-notes
+          fi

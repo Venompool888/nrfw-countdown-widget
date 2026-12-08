@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">恶意不息倒计时</string>
+    <string name="widget_name_4x2">恶意不息 · 4×2 黄金双联</string>
+    <string name="widget_name_4x3">恶意不息 · 4×3 祭坛长画</string>
+    <string name="widget_name_4x1">恶意不息 · 4×1 纤细铭条</string>
+    <string name="widget_name_2x2">恶意不息 · 2×2 圣徽方砖</string>
+
+    <string name="masthead_sub">桌面倒计时工坊</string>
+    <string name="btn_lang_switch">中文</string>
+    <string name="btn_pin">钉选桌面</string>
+
+    <string name="sec_visual">圣像与构图</string>
+    <string name="art_sculpted_title">千手浮雕</string>
+    <string name="art_sculpted_sub">暗金圣涡</string>
+    <string name="art_crimson_title">油画长卷</string>
+    <string name="art_crimson_sub">猩红战幕</string>
+    <string name="art_cathedral_title">无框悬浮</string>
+    <string name="art_cathedral_sub">半透壁纸</string>
+    <string name="art_manuscript_title">古卷圣谕</string>
+    <string name="art_manuscript_sub">羊皮金纹</string>
+    <string name="label_core_emblem">核心圣徽</string>
+    <string name="hint_header_style">艺术标题样式</string>
+    <string name="sw_2x2_minimal">2×2 隐藏标题，突出大号倒计时</string>
+
+    <string name="sec_typo">铭文与金箔</string>
+    <string name="hint_num_font">数字字体</string>
+    <string name="colon_colon">冒号 :</string>
+    <string name="colon_ruby">赤金 ·</string>
+    <string name="colon_han">时分</string>
+    <string name="sw_gold_foil">启用游戏原版金箔金属肌理</string>
+
+    <string name="sec_targets">命运节点</string>
+    <string name="milestone_beta">公测节点</string>
+    <string name="milestone_release">正式版节点</string>
+    <string name="hint_title_primary">中文标题</string>
+    <string name="hint_title_sub">英文副标题</string>
+
+    <string name="btn_apply">应用并刷新全部小组件</string>
+    <string name="toast_saved">已保存并刷新全部桌面小组件</string>
+    <string name="toast_pin_unsupported">当前桌面不支持一键钉选，请长按桌面手动添加「恶意不息」小组件</string>
+</resources>
