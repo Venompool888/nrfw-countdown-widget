@@ -85,12 +85,59 @@ data class WidgetConfig(
     val ev1EpochMs: Long,
     val ev2Label: String,
     val ev2Sub: String,
+    val ev2EpochMs: Long,
+    val ev1TimeCustomized: Boolean = false,
+    val ev2TimeCustomized: Boolean = false,
+    val ev1TextCustomized: Boolean = false,
+    val ev2TextCustomized: Boolean = false
+)
+
+data class RemoteScheduleState(
+    val revision: Int,
+    val updatedAt: String,
+    val lastSyncMs: Long,
+    val lastCheckMs: Long,
+    val etag: String,
+    val ev1LabelZh: String,
+    val ev1LabelEn: String,
+    val ev1Sub: String,
+    val ev1EpochMs: Long,
+    val ev2LabelZh: String,
+    val ev2LabelEn: String,
+    val ev2Sub: String,
     val ev2EpochMs: Long
 )
 
 object WidgetPrefs {
     private const val PREF_NAME = "nrfw_widget_prefs"
     private const val KEY_EV1_MIGRATED_UTC_17 = "ev1MigratedUtc20261217T17Z"
+    private const val KEY_EV2_MIGRATED_UTC_20270311 = "ev2MigratedUtc20270311T00Z"
+
+    private const val KEY_EV1_TIME_CUSTOMIZED = "ev1TimeCustomized"
+    private const val KEY_EV2_TIME_CUSTOMIZED = "ev2TimeCustomized"
+    private const val KEY_EV1_TEXT_CUSTOMIZED = "ev1TextCustomized"
+    private const val KEY_EV2_TEXT_CUSTOMIZED = "ev2TextCustomized"
+
+    private const val KEY_REMOTE_REVISION = "remoteRevision"
+    private const val KEY_REMOTE_UPDATED_AT = "remoteUpdatedAt"
+    private const val KEY_REMOTE_LAST_SYNC_MS = "remoteLastSyncMs"
+    private const val KEY_REMOTE_LAST_CHECK_MS = "remoteLastCheckMs"
+    private const val KEY_REMOTE_ETAG = "remoteEtag"
+    private const val KEY_REMOTE_EV1_LABEL_ZH = "remoteEv1LabelZh"
+    private const val KEY_REMOTE_EV1_LABEL_EN = "remoteEv1LabelEn"
+    private const val KEY_REMOTE_EV1_SUB = "remoteEv1Sub"
+    private const val KEY_REMOTE_EV1_EPOCH_MS = "remoteEv1EpochMs"
+    private const val KEY_REMOTE_EV2_LABEL_ZH = "remoteEv2LabelZh"
+    private const val KEY_REMOTE_EV2_LABEL_EN = "remoteEv2LabelEn"
+    private const val KEY_REMOTE_EV2_SUB = "remoteEv2Sub"
+    private const val KEY_REMOTE_EV2_EPOCH_MS = "remoteEv2EpochMs"
+
+    private const val BUILTIN_EV1_LABEL_ZH = "公测更新"
+    private const val BUILTIN_EV1_LABEL_EN = "Open Beta"
+    private const val BUILTIN_EV1_SUB = "OPEN BETA"
+    private const val BUILTIN_EV2_LABEL_ZH = "正式版 1.0"
+    private const val BUILTIN_EV2_LABEL_EN = "Version 1.0"
+    private const val BUILTIN_EV2_SUB = "FULL RELEASE"
 
     val ICON_CHOICES = listOf(
         "app_icon_many_hands.png" to "千千之手（黄金涡旋）",
@@ -170,12 +217,70 @@ object WidgetPrefs {
 
     private fun legacyEv1DefaultMs(): Long = defaultDateMs(2026, Calendar.DECEMBER, 17)
 
-    private fun defaultEv1Ms(): Long = defaultUtcDateTimeMs(2026, Calendar.DECEMBER, 17, 17, 0)
+    private fun legacyEv2DefaultMs(): Long = defaultDateMs(2027, Calendar.JUNE, 1)
+
+    fun defaultEv1Ms(): Long = defaultUtcDateTimeMs(2026, Calendar.DECEMBER, 17, 17, 0)
+
+    fun defaultEv2Ms(): Long = defaultUtcDateTimeMs(2027, Calendar.MARCH, 11, 0, 0)
 
     private fun detectSystemLang(context: Context): AppLang {
         val locales = context.resources.configuration.locales
         val primary = if (!locales.isEmpty) locales[0] else java.util.Locale.getDefault()
         return if (primary.language.lowercase().startsWith("zh")) AppLang.ZH else AppLang.EN
+    }
+
+    fun loadRemoteState(context: Context): RemoteScheduleState {
+        val sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val builtInEv1 = defaultEv1Ms()
+        val builtInEv2 = defaultEv2Ms()
+        return RemoteScheduleState(
+            revision = sp.getInt(KEY_REMOTE_REVISION, 0),
+            updatedAt = sp.getString(KEY_REMOTE_UPDATED_AT, "") ?: "",
+            lastSyncMs = sp.getLong(KEY_REMOTE_LAST_SYNC_MS, 0L),
+            lastCheckMs = sp.getLong(KEY_REMOTE_LAST_CHECK_MS, 0L),
+            etag = sp.getString(KEY_REMOTE_ETAG, "") ?: "",
+            ev1LabelZh = sp.getString(KEY_REMOTE_EV1_LABEL_ZH, BUILTIN_EV1_LABEL_ZH) ?: BUILTIN_EV1_LABEL_ZH,
+            ev1LabelEn = sp.getString(KEY_REMOTE_EV1_LABEL_EN, BUILTIN_EV1_LABEL_EN) ?: BUILTIN_EV1_LABEL_EN,
+            ev1Sub = sp.getString(KEY_REMOTE_EV1_SUB, BUILTIN_EV1_SUB) ?: BUILTIN_EV1_SUB,
+            ev1EpochMs = sp.getLong(KEY_REMOTE_EV1_EPOCH_MS, builtInEv1).let { if (it > 0L) it else builtInEv1 },
+            ev2LabelZh = sp.getString(KEY_REMOTE_EV2_LABEL_ZH, BUILTIN_EV2_LABEL_ZH) ?: BUILTIN_EV2_LABEL_ZH,
+            ev2LabelEn = sp.getString(KEY_REMOTE_EV2_LABEL_EN, BUILTIN_EV2_LABEL_EN) ?: BUILTIN_EV2_LABEL_EN,
+            ev2Sub = sp.getString(KEY_REMOTE_EV2_SUB, BUILTIN_EV2_SUB) ?: BUILTIN_EV2_SUB,
+            ev2EpochMs = sp.getLong(KEY_REMOTE_EV2_EPOCH_MS, builtInEv2).let { if (it > 0L) it else builtInEv2 }
+        )
+    }
+
+    fun defaultEventLabel(context: Context, eventIndex: Int, lang: AppLang): String {
+        val remote = loadRemoteState(context)
+        return when (eventIndex) {
+            1 -> if (remote.revision > 0) {
+                if (lang == AppLang.ZH) remote.ev1LabelZh else remote.ev1LabelEn
+            } else {
+                if (lang == AppLang.ZH) BUILTIN_EV1_LABEL_ZH else BUILTIN_EV1_LABEL_EN
+            }
+            2 -> if (remote.revision > 0) {
+                if (lang == AppLang.ZH) remote.ev2LabelZh else remote.ev2LabelEn
+            } else {
+                if (lang == AppLang.ZH) BUILTIN_EV2_LABEL_ZH else BUILTIN_EV2_LABEL_EN
+            }
+            else -> ""
+        }
+    }
+
+    fun defaultEventSub(context: Context, eventIndex: Int): String {
+        val remote = loadRemoteState(context)
+        return when (eventIndex) {
+            1 -> if (remote.revision > 0) remote.ev1Sub else BUILTIN_EV1_SUB
+            2 -> if (remote.revision > 0) remote.ev2Sub else BUILTIN_EV2_SUB
+            else -> ""
+        }
+    }
+
+    fun markRemoteChecked(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_REMOTE_LAST_CHECK_MS, nowMs)
+            .apply()
     }
 
     fun load(context: Context): WidgetConfig {
@@ -190,34 +295,75 @@ object WidgetPrefs {
         }
         val appLang = savedLang ?: delegateLang ?: detectSystemLang(context)
 
-        val newEv1Default = defaultEv1Ms()
-        var ev1EpochMs = sp.getLong("ev1EpochMs", newEv1Default)
-        if (!sp.getBoolean(KEY_EV1_MIGRATED_UTC_17, false)) {
-            val legacyDefault = legacyEv1DefaultMs()
-            if (!sp.contains("ev1EpochMs") || ev1EpochMs == legacyDefault) {
-                ev1EpochMs = newEv1Default
-                sp.edit()
-                    .putLong("ev1EpochMs", newEv1Default)
-                    .putBoolean(KEY_EV1_MIGRATED_UTC_17, true)
-                    .apply()
-            } else {
-                sp.edit()
-                    .putBoolean(KEY_EV1_MIGRATED_UTC_17, true)
-                    .apply()
-            }
+        val remoteRevision = sp.getInt(KEY_REMOTE_REVISION, 0)
+        val defaultEv1Target = if (remoteRevision > 0) {
+            sp.getLong(KEY_REMOTE_EV1_EPOCH_MS, defaultEv1Ms()).let { if (it > 0L) it else defaultEv1Ms() }
+        } else {
+            defaultEv1Ms()
+        }
+        val defaultEv2Target = if (remoteRevision > 0) {
+            sp.getLong(KEY_REMOTE_EV2_EPOCH_MS, defaultEv2Ms()).let { if (it > 0L) it else defaultEv2Ms() }
+        } else {
+            defaultEv2Ms()
         }
 
-        val defaultEv1 = if (appLang == AppLang.ZH) "公测更新" else "Open Beta"
-        val defaultEv2 = if (appLang == AppLang.ZH) "正式版 1.0" else "Version 1.0"
+        val hasEv1Epoch = sp.contains("ev1EpochMs")
+        var ev1EpochMs = sp.getLong("ev1EpochMs", defaultEv1Target)
+        var ev1TimeCustomized = if (sp.contains(KEY_EV1_TIME_CUSTOMIZED)) {
+            sp.getBoolean(KEY_EV1_TIME_CUSTOMIZED, false)
+        } else {
+            hasEv1Epoch && ev1EpochMs != defaultEv1Target && ev1EpochMs != legacyEv1DefaultMs()
+        }
+        if (!sp.getBoolean(KEY_EV1_MIGRATED_UTC_17, false)) {
+            val legacyDefault = legacyEv1DefaultMs()
+            val edit = sp.edit().putBoolean(KEY_EV1_MIGRATED_UTC_17, true)
+            if (!hasEv1Epoch || ev1EpochMs == legacyDefault) {
+                ev1EpochMs = defaultEv1Target
+                ev1TimeCustomized = false
+                edit.putLong("ev1EpochMs", defaultEv1Target)
+            } else if (!sp.contains(KEY_EV1_TIME_CUSTOMIZED) && ev1EpochMs != defaultEv1Target) {
+                ev1TimeCustomized = true
+            }
+            edit.putBoolean(KEY_EV1_TIME_CUSTOMIZED, ev1TimeCustomized).apply()
+        } else if (!sp.contains(KEY_EV1_TIME_CUSTOMIZED)) {
+            sp.edit().putBoolean(KEY_EV1_TIME_CUSTOMIZED, ev1TimeCustomized).apply()
+        }
+
+        val hasEv2Epoch = sp.contains("ev2EpochMs")
+        var ev2EpochMs = sp.getLong("ev2EpochMs", defaultEv2Target)
+        var ev2TimeCustomized = if (sp.contains(KEY_EV2_TIME_CUSTOMIZED)) {
+            sp.getBoolean(KEY_EV2_TIME_CUSTOMIZED, false)
+        } else {
+            hasEv2Epoch && ev2EpochMs != defaultEv2Target && ev2EpochMs != legacyEv2DefaultMs()
+        }
+        if (!sp.getBoolean(KEY_EV2_MIGRATED_UTC_20270311, false)) {
+            val legacyEv2 = legacyEv2DefaultMs()
+            val edit = sp.edit().putBoolean(KEY_EV2_MIGRATED_UTC_20270311, true)
+            if (!hasEv2Epoch || ev2EpochMs == legacyEv2) {
+                ev2EpochMs = defaultEv2Target
+                ev2TimeCustomized = false
+                edit.putLong("ev2EpochMs", defaultEv2Target)
+            } else {
+                ev2TimeCustomized = true
+            }
+            edit.putBoolean(KEY_EV2_TIME_CUSTOMIZED, ev2TimeCustomized).apply()
+        } else if (!sp.contains(KEY_EV2_TIME_CUSTOMIZED)) {
+            sp.edit().putBoolean(KEY_EV2_TIME_CUSTOMIZED, ev2TimeCustomized).apply()
+        }
+
+        val defaultEv1 = defaultEventLabel(context, 1, appLang)
+        val defaultEv2 = defaultEventLabel(context, 2, appLang)
+        val defaultEv1Sub = defaultEventSub(context, 1)
+        val defaultEv2Sub = defaultEventSub(context, 2)
         val rawEv1 = sp.getString("ev1Label", null)
         val rawEv2 = sp.getString("ev2Label", null)
-        val ev1Label = if (!hasSavedLang && appLang == AppLang.EN && (rawEv1 == null || rawEv1 == "公测更新")) {
-            "Open Beta"
+        val ev1Label = if (!hasSavedLang && appLang == AppLang.EN && (rawEv1 == null || rawEv1 == BUILTIN_EV1_LABEL_ZH)) {
+            defaultEv1
         } else {
             rawEv1 ?: defaultEv1
         }
-        val ev2Label = if (!hasSavedLang && appLang == AppLang.EN && (rawEv2 == null || rawEv2 == "正式版 1.0")) {
-            "Version 1.0"
+        val ev2Label = if (!hasSavedLang && appLang == AppLang.EN && (rawEv2 == null || rawEv2 == BUILTIN_EV2_LABEL_ZH)) {
+            defaultEv2
         } else {
             rawEv2 ?: defaultEv2
         }
@@ -232,11 +378,15 @@ object WidgetPrefs {
             colonStyle = ColonStyle.fromId(sp.getString("colonStyle", ColonStyle.COLON.id)),
             goldTexture = sp.getBoolean("goldTexture", true),
             ev1Label = ev1Label,
-            ev1Sub = sp.getString("ev1Sub", "OPEN BETA") ?: "OPEN BETA",
+            ev1Sub = sp.getString("ev1Sub", defaultEv1Sub) ?: defaultEv1Sub,
             ev1EpochMs = ev1EpochMs,
             ev2Label = ev2Label,
-            ev2Sub = sp.getString("ev2Sub", "FULL RELEASE") ?: "FULL RELEASE",
-            ev2EpochMs = sp.getLong("ev2EpochMs", defaultDateMs(2027, Calendar.JUNE, 1))
+            ev2Sub = sp.getString("ev2Sub", defaultEv2Sub) ?: defaultEv2Sub,
+            ev2EpochMs = ev2EpochMs,
+            ev1TimeCustomized = ev1TimeCustomized,
+            ev2TimeCustomized = ev2TimeCustomized,
+            ev1TextCustomized = sp.getBoolean(KEY_EV1_TEXT_CUSTOMIZED, false),
+            ev2TextCustomized = sp.getBoolean(KEY_EV2_TEXT_CUSTOMIZED, false)
         )
     }
 
@@ -256,7 +406,98 @@ object WidgetPrefs {
             .putString("ev2Label", cfg.ev2Label)
             .putString("ev2Sub", cfg.ev2Sub)
             .putLong("ev2EpochMs", cfg.ev2EpochMs)
+            .putBoolean(KEY_EV1_TIME_CUSTOMIZED, cfg.ev1TimeCustomized)
+            .putBoolean(KEY_EV2_TIME_CUSTOMIZED, cfg.ev2TimeCustomized)
+            .putBoolean(KEY_EV1_TEXT_CUSTOMIZED, cfg.ev1TextCustomized)
+            .putBoolean(KEY_EV2_TEXT_CUSTOMIZED, cfg.ev2TextCustomized)
             .putBoolean(KEY_EV1_MIGRATED_UTC_17, true)
+            .putBoolean(KEY_EV2_MIGRATED_UTC_20270311, true)
             .apply()
+    }
+
+    fun applyRemoteSchedule(
+        context: Context,
+        remote: RemoteScheduleData,
+        etag: String?,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        val sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val edit = sp.edit()
+            .putInt(KEY_REMOTE_REVISION, remote.revision)
+            .putString(KEY_REMOTE_UPDATED_AT, remote.updatedAt)
+            .putLong(KEY_REMOTE_LAST_SYNC_MS, nowMs)
+            .putLong(KEY_REMOTE_LAST_CHECK_MS, nowMs)
+            .putString(KEY_REMOTE_EV1_LABEL_ZH, remote.ev1LabelZh)
+            .putString(KEY_REMOTE_EV1_LABEL_EN, remote.ev1LabelEn)
+            .putString(KEY_REMOTE_EV1_SUB, remote.ev1Sub)
+            .putLong(KEY_REMOTE_EV1_EPOCH_MS, remote.ev1EpochMs)
+            .putString(KEY_REMOTE_EV2_LABEL_ZH, remote.ev2LabelZh)
+            .putString(KEY_REMOTE_EV2_LABEL_EN, remote.ev2LabelEn)
+            .putString(KEY_REMOTE_EV2_SUB, remote.ev2Sub)
+            .putLong(KEY_REMOTE_EV2_EPOCH_MS, remote.ev2EpochMs)
+        if (!etag.isNullOrBlank()) {
+            edit.putString(KEY_REMOTE_ETAG, etag)
+        }
+        edit.apply()
+
+        val cfg = load(context)
+        val nextEv1Epoch = if (!cfg.ev1TimeCustomized) remote.ev1EpochMs else cfg.ev1EpochMs
+        val nextEv1Label = if (!cfg.ev1TextCustomized) {
+            if (cfg.appLang == AppLang.ZH) remote.ev1LabelZh else remote.ev1LabelEn
+        } else {
+            cfg.ev1Label
+        }
+        val nextEv1Sub = if (!cfg.ev1TextCustomized) remote.ev1Sub else cfg.ev1Sub
+
+        val nextEv2Epoch = if (!cfg.ev2TimeCustomized) remote.ev2EpochMs else cfg.ev2EpochMs
+        val nextEv2Label = if (!cfg.ev2TextCustomized) {
+            if (cfg.appLang == AppLang.ZH) remote.ev2LabelZh else remote.ev2LabelEn
+        } else {
+            cfg.ev2Label
+        }
+        val nextEv2Sub = if (!cfg.ev2TextCustomized) remote.ev2Sub else cfg.ev2Sub
+
+        val updated = cfg.copy(
+            ev1Label = nextEv1Label,
+            ev1Sub = nextEv1Sub,
+            ev1EpochMs = nextEv1Epoch,
+            ev2Label = nextEv2Label,
+            ev2Sub = nextEv2Sub,
+            ev2EpochMs = nextEv2Epoch
+        )
+        return if (updated != cfg) {
+            save(context, updated)
+            true
+        } else {
+            false
+        }
+    }
+
+    fun resetScheduleToDefaults(context: Context): WidgetConfig {
+        val cfg = load(context)
+        val remote = loadRemoteState(context)
+        val useRemote = remote.revision > 0
+        val next = cfg.copy(
+            ev1Label = if (useRemote) {
+                if (cfg.appLang == AppLang.ZH) remote.ev1LabelZh else remote.ev1LabelEn
+            } else {
+                if (cfg.appLang == AppLang.ZH) BUILTIN_EV1_LABEL_ZH else BUILTIN_EV1_LABEL_EN
+            },
+            ev1Sub = if (useRemote) remote.ev1Sub else BUILTIN_EV1_SUB,
+            ev1EpochMs = if (useRemote) remote.ev1EpochMs else defaultEv1Ms(),
+            ev2Label = if (useRemote) {
+                if (cfg.appLang == AppLang.ZH) remote.ev2LabelZh else remote.ev2LabelEn
+            } else {
+                if (cfg.appLang == AppLang.ZH) BUILTIN_EV2_LABEL_ZH else BUILTIN_EV2_LABEL_EN
+            },
+            ev2Sub = if (useRemote) remote.ev2Sub else BUILTIN_EV2_SUB,
+            ev2EpochMs = if (useRemote) remote.ev2EpochMs else defaultEv2Ms(),
+            ev1TimeCustomized = false,
+            ev2TimeCustomized = false,
+            ev1TextCustomized = false,
+            ev2TextCustomized = false
+        )
+        save(context, next)
+        return next
     }
 }

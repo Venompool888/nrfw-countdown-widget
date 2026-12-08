@@ -36,6 +36,18 @@
     <string name="hint_title_primary">Title</string>
     <string name="hint_title_sub">Subtitle</string>
 
+    <string name="schedule_sync_auto_synced">Auto-syncing GitHub schedule · Rev %1$d</string>
+    <string name="schedule_sync_auto_builtin">Auto-syncing GitHub schedule · Built-in defaults</string>
+    <string name="schedule_sync_custom_partial">Custom time active · Unedited items still auto-sync</string>
+    <string name="schedule_sync_custom_all">Custom schedule active · Auto-sync paused</string>
+    <string name="btn_schedule_sync">Sync</string>
+    <string name="btn_schedule_syncing">Syncing…</string>
+    <string name="btn_schedule_reset">Reset</string>
+    <string name="toast_schedule_updated">Default schedule updated (Rev %1$d)</string>
+    <string name="toast_schedule_uptodate">Already on the latest default schedule</string>
+    <string name="toast_schedule_failed">Could not reach GitHub schedule; keeping current dates</string>
+    <string name="toast_schedule_reset">Restored official default schedule</string>
+
     <string name="btn_apply">Apply &amp; Refresh All Widgets</string>
     <string name="toast_saved">Saved and refreshed all home widgets</string>
     <string name="toast_pin_unsupported">Launcher does not support pinning; add the NRFW widget from your home screen</string>

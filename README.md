@@ -22,6 +22,18 @@ An Android home-screen countdown widget & companion workshop app themed after *N
   - Full `mipmap-anydpi-v26` Adaptive Icon with crimson-ember etched background, safe-zoned *Many Hands* foreground, and Android 13+ monochrome themed icon layer.
 - **Low-Power Precision Updates · 省电按分钟精准刷新**
   - Minute-aligned `AlarmManager` ticks paired with a 15-minute `WorkManager` safety fallback and boot/time-change receivers.
+- **GitHub Default Schedule Auto-Sync · 云端默认规则自动同步**
+  - When custom dates or titles are not overridden, the app checks [`schedule.json`](schedule.json) every 6 hours (plus on launch, throttled, with GitHub Raw + jsDelivr mirror fallback) and exposes a one-tap **Reset / 恢复默认** action.
+
+---
+
+## Default Schedule & Auto-Sync · 默认时间节点与规则同步
+
+Built-in default milestones (also published in [`schedule.json`](schedule.json)):
+- **Open Beta / 公测更新**: `2026-12-17 17:00 UTC`
+- **Version 1.0 / 正式版 1.0** *(tentative / 暂定)*: `2027-03-11 00:00 UTC`
+
+Once any date or text field is manually edited, auto-sync preserves your custom values for that item until you tap **Reset / 恢复默认**.
 
 ---
 

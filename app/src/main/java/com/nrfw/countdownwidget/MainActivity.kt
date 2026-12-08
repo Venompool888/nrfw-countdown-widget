@@ -53,6 +53,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
@@ -61,8 +62,10 @@ class MainActivity : AppCompatActivity() {
 
     private var isMorphingLanguage = false
     private var suppressTextWatcher = false
+    private var isSyncingSchedule = false
     private var langAnimator: ValueAnimator? = null
     private var previewAnimator: ValueAnimator? = null
+    private val syncExecutor = Executors.newSingleThreadExecutor()
 
     private val easeOutCubic = PathInterpolator(0.22f, 1f, 0.36f, 1f)
     private val blurOutInterpolator = PathInterpolator(0.4f, 0f, 0.2f, 1f)
@@ -133,6 +136,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnEv2Time: View
     private lateinit var tvEv2Time: TextView
     private lateinit var tvEv2Remaining: TextView
+    private lateinit var tvScheduleSyncStatus: TextView
+    private lateinit var btnScheduleReset: TextView
+    private lateinit var btnScheduleSync: TextView
     private lateinit var btnApply: Button
 
     private val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -249,11 +255,25 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             playEntranceMotion()
         }
+        WidgetUpdateScheduler.ensureScheduleSyncScheduled(this)
+        val hasAutoFollowTarget = !(
+            cfg.ev1TimeCustomized &&
+                cfg.ev2TimeCustomized &&
+                cfg.ev1TextCustomized &&
+                cfg.ev2TextCustomized
+            )
+        if (hasAutoFollowTarget) {
+            val lastCheck = WidgetPrefs.loadRemoteState(this).lastCheckMs
+            if (System.currentTimeMillis() - lastCheck >= RemoteScheduleSync.FOREGROUND_THROTTLE_MS) {
+                triggerRemoteScheduleSync(force = false, showToast = false)
+            }
+        }
     }
 
     override fun onDestroy() {
         langAnimator?.cancel()
         previewAnimator?.cancel()
+        syncExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -335,6 +355,9 @@ class MainActivity : AppCompatActivity() {
         btnEv2Time = findViewById(R.id.btn_ev2_time)
         tvEv2Time = findViewById(R.id.tv_ev2_time)
         tvEv2Remaining = findViewById(R.id.tv_ev2_remaining)
+        tvScheduleSyncStatus = findViewById(R.id.tv_schedule_sync_status)
+        btnScheduleReset = findViewById(R.id.btn_schedule_reset)
+        btnScheduleSync = findViewById(R.id.btn_schedule_sync)
         btnApply = findViewById(R.id.btn_apply)
 
         btnApply.setOnClickListener {
@@ -368,12 +391,37 @@ class MainActivity : AppCompatActivity() {
             pinCurrentWidgetToLauncher()
         }
 
+        btnScheduleSync.setOnClickListener {
+            triggerRemoteScheduleSync(force = true, showToast = true)
+        }
+
+        btnScheduleReset.setOnClickListener {
+            cfg = WidgetPrefs.resetScheduleToDefaults(this)
+            suppressTextWatcher = true
+            etEv1Title.setText(cfg.ev1Label)
+            etEv1Sub.setText(cfg.ev1Sub)
+            etEv2Title.setText(cfg.ev2Label)
+            etEv2Sub.setText(cfg.ev2Sub)
+            suppressTextWatcher = false
+            updateTimeReadouts()
+            updateScheduleSyncUi()
+            refreshPreviewAndWidgets(saveFirst = false, animatePreview = true)
+            Toast.makeText(
+                this,
+                localizedContext(cfg.appLang).getString(R.string.toast_schedule_reset),
+                Toast.LENGTH_SHORT
+            ).show()
+            triggerRemoteScheduleSync(force = true, showToast = false)
+        }
+
         listOf(
             btnApply,
             btnLang,
             btnPin,
             btnEv1Time,
             btnEv2Time,
+            btnScheduleReset,
+            btnScheduleSync,
             cardArtSculpted,
             cardArtCrimson,
             cardArtCathedral,
@@ -430,15 +478,15 @@ class MainActivity : AppCompatActivity() {
         if (isMorphingLanguage) return
 
         val nextLang = if (cfg.appLang == AppLang.ZH) AppLang.EN else AppLang.ZH
-        val nextEv1 = when {
-            nextLang == AppLang.ZH && cfg.ev1Label == "Open Beta" -> "公测更新"
-            nextLang == AppLang.EN && cfg.ev1Label == "公测更新" -> "Open Beta"
-            else -> cfg.ev1Label
+        val nextEv1 = if (!cfg.ev1TextCustomized) {
+            WidgetPrefs.defaultEventLabel(this, 1, nextLang)
+        } else {
+            cfg.ev1Label
         }
-        val nextEv2 = when {
-            nextLang == AppLang.ZH && cfg.ev2Label == "Version 1.0" -> "正式版 1.0"
-            nextLang == AppLang.EN && cfg.ev2Label == "正式版 1.0" -> "Version 1.0"
-            else -> cfg.ev2Label
+        val nextEv2 = if (!cfg.ev2TextCustomized) {
+            WidgetPrefs.defaultEventLabel(this, 2, nextLang)
+        } else {
+            cfg.ev2Label
         }
 
         if (!ValueAnimator.areAnimatorsEnabled()) {
@@ -595,6 +643,7 @@ class MainActivity : AppCompatActivity() {
         suppressTextWatcher = false
 
         updateTimeReadouts()
+        updateScheduleSyncUi(lang)
         imgPreview.setImageBitmap(WidgetArtworkRenderer.render(this, cfg, previewSize))
     }
 
@@ -704,41 +753,137 @@ class MainActivity : AppCompatActivity() {
 
         btnEv1Time.setOnClickListener {
             pickDateTime(cfg.ev1EpochMs) { chosen ->
-                cfg = cfg.copy(ev1EpochMs = chosen)
+                cfg = cfg.copy(ev1EpochMs = chosen, ev1TimeCustomized = true)
                 updateTimeReadouts()
+                updateScheduleSyncUi()
                 refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
             }
         }
 
         btnEv2Time.setOnClickListener {
             pickDateTime(cfg.ev2EpochMs) { chosen ->
-                cfg = cfg.copy(ev2EpochMs = chosen)
+                cfg = cfg.copy(ev2EpochMs = chosen, ev2TimeCustomized = true)
                 updateTimeReadouts()
+                updateScheduleSyncUi()
                 refreshPreviewAndWidgets(saveFirst = true, animatePreview = true)
             }
         }
 
-        val watcher = object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) {
-                if (suppressTextWatcher) return
-                val defEv1 = if (cfg.appLang == AppLang.ZH) "公测更新" else "Open Beta"
-                val defEv2 = if (cfg.appLang == AppLang.ZH) "正式版 1.0" else "Version 1.0"
+        val ev1Watcher = makeEventWatcher(eventIndex = 1)
+        val ev2Watcher = makeEventWatcher(eventIndex = 2)
+        etEv1Title.addTextChangedListener(ev1Watcher)
+        etEv1Sub.addTextChangedListener(ev1Watcher)
+        etEv2Title.addTextChangedListener(ev2Watcher)
+        etEv2Sub.addTextChangedListener(ev2Watcher)
+    }
+
+    private fun makeEventWatcher(eventIndex: Int): TextWatcher = object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+        override fun afterTextChanged(s: Editable?) {
+            if (suppressTextWatcher) return
+            if (eventIndex == 1) {
+                val defEv1 = WidgetPrefs.defaultEventLabel(this@MainActivity, 1, cfg.appLang)
                 cfg = cfg.copy(
                     ev1Label = etEv1Title.text.toString().ifBlank { defEv1 },
                     ev1Sub = etEv1Sub.text.toString(),
-                    ev2Label = etEv2Title.text.toString().ifBlank { defEv2 },
-                    ev2Sub = etEv2Sub.text.toString()
+                    ev1TextCustomized = true
                 )
-                WidgetPrefs.save(this@MainActivity, cfg)
-                imgPreview.setImageBitmap(WidgetArtworkRenderer.render(this@MainActivity, cfg, previewSize))
+            } else {
+                val defEv2 = WidgetPrefs.defaultEventLabel(this@MainActivity, 2, cfg.appLang)
+                cfg = cfg.copy(
+                    ev2Label = etEv2Title.text.toString().ifBlank { defEv2 },
+                    ev2Sub = etEv2Sub.text.toString(),
+                    ev2TextCustomized = true
+                )
+            }
+            WidgetPrefs.save(this@MainActivity, cfg)
+            updateScheduleSyncUi()
+            imgPreview.setImageBitmap(WidgetArtworkRenderer.render(this@MainActivity, cfg, previewSize))
+        }
+    }
+
+    private fun updateScheduleSyncUi(lang: AppLang = cfg.appLang) {
+        val ctx = localizedContext(lang)
+        val remote = WidgetPrefs.loadRemoteState(this)
+        val allCustomized = cfg.ev1TimeCustomized &&
+            cfg.ev2TimeCustomized &&
+            cfg.ev1TextCustomized &&
+            cfg.ev2TextCustomized
+        val anyCustomized = cfg.ev1TimeCustomized ||
+            cfg.ev2TimeCustomized ||
+            cfg.ev1TextCustomized ||
+            cfg.ev2TextCustomized
+
+        tvScheduleSyncStatus.text = when {
+            allCustomized -> ctx.getString(R.string.schedule_sync_custom_all)
+            anyCustomized -> ctx.getString(R.string.schedule_sync_custom_partial)
+            remote.revision > 0 -> ctx.getString(R.string.schedule_sync_auto_synced, remote.revision)
+            else -> ctx.getString(R.string.schedule_sync_auto_builtin)
+        }
+
+        btnScheduleReset.visibility = if (anyCustomized) View.VISIBLE else View.GONE
+        btnScheduleReset.text = ctx.getString(R.string.btn_schedule_reset)
+        btnScheduleSync.text = ctx.getString(
+            if (isSyncingSchedule) R.string.btn_schedule_syncing else R.string.btn_schedule_sync
+        )
+        btnScheduleSync.isEnabled = !isSyncingSchedule
+        btnScheduleSync.alpha = if (isSyncingSchedule) 0.6f else 1f
+    }
+
+    private fun triggerRemoteScheduleSync(force: Boolean, showToast: Boolean) {
+        if (isSyncingSchedule || isDestroyed || isFinishing || syncExecutor.isShutdown) return
+        isSyncingSchedule = true
+        updateScheduleSyncUi()
+
+        syncExecutor.execute {
+            val result = RemoteScheduleSync.syncNow(applicationContext, force = force)
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                isSyncingSchedule = false
+                val ctx = localizedContext(cfg.appLang)
+                when (result) {
+                    is ScheduleSyncResult.Updated -> {
+                        cfg = WidgetPrefs.load(this@MainActivity)
+                        suppressTextWatcher = true
+                        etEv1Title.setText(cfg.ev1Label)
+                        etEv1Sub.setText(cfg.ev1Sub)
+                        etEv2Title.setText(cfg.ev2Label)
+                        etEv2Sub.setText(cfg.ev2Sub)
+                        suppressTextWatcher = false
+                        updateTimeReadouts()
+                        refreshPreviewAndWidgets(saveFirst = false, animatePreview = true)
+                        if (showToast) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                ctx.getString(R.string.toast_schedule_updated, result.revision),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                    is ScheduleSyncResult.UpToDate,
+                    is ScheduleSyncResult.SkippedCustomized -> {
+                        if (showToast) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                ctx.getString(R.string.toast_schedule_uptodate),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                    is ScheduleSyncResult.Failed -> {
+                        if (showToast) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                ctx.getString(R.string.toast_schedule_failed),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+                updateScheduleSyncUi()
             }
         }
-        etEv1Title.addTextChangedListener(watcher)
-        etEv1Sub.addTextChangedListener(watcher)
-        etEv2Title.addTextChangedListener(watcher)
-        etEv2Sub.addTextChangedListener(watcher)
     }
 
     private fun selectArtStyle(next: ArtStyle) {

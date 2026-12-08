@@ -36,6 +36,18 @@
     <string name="hint_title_primary">中文标题</string>
     <string name="hint_title_sub">英文副标题</string>
 
+    <string name="schedule_sync_auto_synced">已开启官方默认规则同步 · 规则 v%1$d</string>
+    <string name="schedule_sync_auto_builtin">已开启官方默认规则同步 · 使用内置默认</string>
+    <string name="schedule_sync_custom_partial">已手动调整部分规则 · 未改项仍自动同步</string>
+    <string name="schedule_sync_custom_all">已手动自定义时间 · 已暂停自动覆盖</string>
+    <string name="btn_schedule_sync">检查更新</string>
+    <string name="btn_schedule_syncing">同步中…</string>
+    <string name="btn_schedule_reset">恢复默认</string>
+    <string name="toast_schedule_updated">已同步最新官方默认时间（规则 v%1$d）</string>
+    <string name="toast_schedule_uptodate">当前已是最新官方默认规则</string>
+    <string name="toast_schedule_failed">拉取云端规则失败，已保留当前时间</string>
+    <string name="toast_schedule_reset">已恢复官方默认规则并检查更新</string>
+
     <string name="btn_apply">应用并刷新全部小组件</string>
     <string name="toast_saved">已保存并刷新全部桌面小组件</string>
     <string name="toast_pin_unsupported">当前桌面不支持一键钉选，请长按桌面手动添加「恶意不息」小组件</string>

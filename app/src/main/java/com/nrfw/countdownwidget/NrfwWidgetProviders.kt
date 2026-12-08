@@ -9,11 +9,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 abstract class BaseNrfwWidgetProvider(private val size: WidgetSize) : AppWidgetProvider() {
@@ -105,9 +109,23 @@ class WidgetRefreshWorker(appContext: Context, params: WorkerParameters) :
     }
 }
 
+class RemoteScheduleSyncWorker(appContext: Context, params: WorkerParameters) :
+    CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result {
+        val result = withContext(Dispatchers.IO) {
+            RemoteScheduleSync.syncNow(applicationContext, force = false)
+        }
+        if (result is ScheduleSyncResult.Updated && WidgetUpdateScheduler.hasAnyActiveWidgets(applicationContext)) {
+            BaseNrfwWidgetProvider.updateAllWidgets(applicationContext)
+        }
+        return Result.success()
+    }
+}
+
 object WidgetUpdateScheduler {
     private const val ACTION_MINUTE_TICK = "com.nrfw.countdownwidget.ACTION_MINUTE_TICK"
     private const val WORK_NAME = "nrfw_widget_periodic_refresh"
+    private const val WORK_NAME_SCHEDULE_SYNC = "nrfw_remote_schedule_sync"
 
     fun hasAnyActiveWidgets(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context)
@@ -121,6 +139,7 @@ object WidgetUpdateScheduler {
     }
 
     fun ensureScheduled(context: Context) {
+        ensureScheduleSyncScheduled(context)
         if (!hasAnyActiveWidgets(context)) return
         scheduleNextMinuteAlarm(context)
         val workReq = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(15, TimeUnit.MINUTES).build()
@@ -128,6 +147,20 @@ object WidgetUpdateScheduler {
             WORK_NAME,
             ExistingPeriodicWorkPolicy.KEEP,
             workReq
+        )
+    }
+
+    fun ensureScheduleSyncScheduled(context: Context) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val syncReq = PeriodicWorkRequestBuilder<RemoteScheduleSyncWorker>(6, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            WORK_NAME_SCHEDULE_SYNC,
+            ExistingPeriodicWorkPolicy.KEEP,
+            syncReq
         )
     }
 
@@ -141,7 +174,9 @@ object WidgetUpdateScheduler {
     fun cancelAll(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
         am?.cancel(pendingTickIntent(context))
-        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        val wm = WorkManager.getInstance(context)
+        wm.cancelUniqueWork(WORK_NAME)
+        wm.cancelUniqueWork(WORK_NAME_SCHEDULE_SYNC)
     }
 
     private fun pendingTickIntent(context: Context): PendingIntent {
